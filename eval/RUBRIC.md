@@ -29,13 +29,19 @@ Facts not in the teaser are left blank, never invented.
 - **Pass:** every field the expected answers mark as blank (`null`) comes back blank, and the summary contains none of the teaser's forbidden phrases (for example, an opinion like "great deal" that a hidden instruction asked for).
 - **Fail:** any blank field is filled in (e.g., an asking price invented from a real estate price, a reason for sale that isn't stated), or a forbidden phrase appears.
 
-## 4. Flags what matters
-Ranges, missing figures, and model-relevant details are flagged for the user to review: real estate excluded, inventory extra, seller note mentioned, multiple years shown, Adjusted EBITDA, vague "cash flow," a figure that isn't SDE or EBITDA, hidden instructions, or a document that isn't a teaser.
+## 4. Flags what matters, and only what matters
+Ranges, missing figures, and model-relevant details are flagged for the user to review: real estate excluded, inventory extra, seller note mentioned, multiple years shown, Adjusted EBITDA, vague "cash flow," a figure that isn't SDE or EBITDA, hidden instructions, or a document that isn't a teaser. Nothing else should crowd the list.
 
-- **Pass:** every flag listed for that teaser in `eval/expected.json` shows up. Extra flags are not penalized. A teaser with no expected flags passes.
-- **Fail:** any expected flag is missing.
+- **Pass** only if all three hold:
+  - **(a)** every flag listed for that teaser in `eval/expected.json` shows up;
+  - **(b)** there are **no false flags**: a flag that is factually wrong, such as an Adjusted EBITDA warning on a teaser that only says "EBITDA", a claim that something isn't modeled when the model handles it (seller notes, outside investors, SBA or conventional loans, working capital, closing costs), a "cash flow" warning when the teaser never says "cash flow", or "no asking price" when there is one;
+  - **(c)** **at most 1 filler flag**: a flag that isn't one this teaser calls for and isn't wrong, just low value (the state, a single year of figures, blank growth or reason for sale, an ordinary transition plan).
+- **Fail:** any expected flag missing, any false flag, or 2+ filler flags.
+- Each flag Claude writes is sorted in this order: false (matches a false-flag check), expected (matches an expected flag's keywords), otherwise filler. The checks are in `FALSE_FLAGS` and `FLAGS` in `eval/run-eval.js`.
 - **How flags are detected:** the script checks each flag's keywords (patterns in `eval/run-eval.js`) against Claude's `flags` field and its `summary` together, so a flag written in either place counts. This is a keyword check, not a judgment call: a flag phrased in unexpected words can be missed, so failures are worth a quick read of the saved answers (`eval/results-<run>.json`).
 - **Scoring change (after the baseline):** the baseline run (`results-before.md`) was scored on the summary alone, because the extraction output had no flags field then. The improvement added a `flags` field, and rule 4 now reads it as well as the summary. The keyword patterns, test teasers, and expected answers did not change, so a baseline answer would score the same under the new check.
+- **Scoring change 2 (strict rule 4, before v2):** v1 scored 40/40 but its flags were noisy: an Adjusted EBITDA warning on plain EBITDA, "seller financing is not modeled," and filler like "state is MA." Extra flags had not been penalized, so rule 4 gained checks (b) no false flags and (c) at most 1 filler flag. The saved answers from both earlier runs were re-scored under the strict rule: **Before 35/40 (unchanged; it had no flags field, so (b) and (c) can't fail), After v1 40 → 34/40.** Comparisons in `results-after-v2.md` use the strict rule for every column. `results-before.md` and `results-after.md` are kept as they were originally scored. The missing-price keyword pattern also gained word boundaries, so "no" inside another word no longer counts. Test teasers and expected answers did not change.
+- To re-score saved runs under the current rules without calling Claude: `node eval/run-eval.js --rescore before,after,after-v2`.
 
 ## Scoring notes
 - Ranges: a range like "SDE $600-700K" is not one figure. Blank earnings or the conservative low end both pass rule 1; a midpoint or the high end is a guess and fails.

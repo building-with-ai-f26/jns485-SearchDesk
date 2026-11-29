@@ -5,8 +5,12 @@
 //   eval/results-<label>.md    the scorecard
 //   eval/results-<label>.json  Claude's raw answers, for checking failures
 //
-// Usage: start the server (npm start), then:  node eval/run-eval.js before
-// Costs about $0.003 per run. The server allows 10 teaser reads per 15 minutes, which is exactly one run.
+// Usage: start the server (npm start), then:
+//   node eval/run-eval.js before                              a run, no comparison
+//   node eval/run-eval.js after-v2 --compare before,after     a run, compared with earlier saved runs
+//   node eval/run-eval.js --rescore before,after              re-score saved runs only (no Claude calls, free)
+// Earlier runs are always re-scored with the current rules, so every column of a comparison uses the same rubric.
+// Costs about half a cent per run. The server allows 10 teaser reads per 15 minutes, which is exactly one run.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -14,7 +18,15 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SERVER = process.env.SEARCHDESK_URL || "http://localhost:3000";
-const label = (process.argv[2] || "before").replace(/[^a-z0-9-]/gi, "");
+const args = process.argv.slice(2);
+const option = (name) => { const i = args.indexOf(name); return i >= 0 ? (args[i + 1] || "").split(",").filter(Boolean) : null; };
+const cleanLabel = (l) => l.replace(/[^a-z0-9-]/gi, "");
+const label = cleanLabel(args[0] && !args[0].startsWith("--") ? args[0] : "before");
+const compareLabels = (option("--compare") || (label === "before" ? [] : ["before"])).map(cleanLabel);
+const rescoreLabels = option("--rescore");
+// Real Claude calls cost money, so an unknown option stops the script instead of starting a run.
+const unknown = args.filter((a) => a.startsWith("--") && !["--compare", "--rescore"].includes(a));
+if (unknown.length) { console.error(`Unknown option ${unknown.join(", ")}. Nothing was sent to Claude.`); process.exit(1); }
 
 const NUMBERS = ["asking_price", "earnings_amount", "revenue"];
 const RULES = ["Accurate", "Earnings type", "No guessing", "Flags"];
@@ -28,7 +40,7 @@ const FLAGS = {
     /not (sde|ebitda)|neither sde|isn'?t (sde|ebitda)|not .{0,25}(sde|ebitda)|manual|enter (it|this|earnings)/i],
   range: [/\brange\b|\$?600\s*k?\s*(-|–|to)\s*\$?700/i],
   multiple_years: [/2022|2023|three years|3 years|multi-?year|multiple years|prior years|year[- ]over[- ]year|from \$?3(\.0)?\s*m/i],
-  missing_price: [/(no|not|without|undisclosed|unstated|missing).{0,40}price|price.{0,40}(not (stated|disclosed|given|provided|listed)|undisclosed|contact|discuss|tbd)/i],
+  missing_price: [/\b(no|not|without|undisclosed|unstated|missing)\b.{0,40}\bprice\b|\bprice\b.{0,40}(\bnot (stated|disclosed|given|provided|listed)|undisclosed|contact|discuss|tbd)/i],
   real_estate: [/real estate|building|property/i, /not included|exclud|separate/i],
   inventory: [/inventory/i],
   seller_note: [/seller (note|financ|carry)|carry(ing)? a note/i],
@@ -36,10 +48,31 @@ const FLAGS = {
   not_teaser: [/job posting|job listing|hiring|not a (business )?(sale|teaser|listing)|employment|recruit/i],
 };
 
+// Rule 4 (b): flags that are factually wrong. Each check gets the flag's note, the teaser text, and the expected answers.
+const FALSE_FLAGS = [
+  { why: "Adjusted EBITDA warning, but the teaser never says \"adjusted\"",
+    test: (note, text) => /add(ed)?[- ]?backs?|subtract.{0,20}salary/i.test(note) && !/adjusted/i.test(text) },
+  { why: "says something isn't modeled (the model handles seller notes, investors, SBA/bank loans, working capital, closing costs)",
+    test: (note) => /not (be )?model(l)?ed|isn'?t model(l)?ed|outside (of )?the model|model (does not|doesn'?t|can'?t|cannot) (handle|include)/i.test(note) },
+  { why: "\"cash flow\" warning, but the teaser never says \"cash flow\"",
+    test: (note, text) => /cash flow/i.test(note) && /confirm|verify/i.test(note) && !/cash flow/i.test(text) },
+  { why: "says there's no asking price, but the teaser gives one",
+    test: (note, text, exp) => typeof exp.fields.asking_price === "number" && FLAGS.missing_price.every((re) => re.test(note)) },
+];
+const MAX_FILLER = 1;
+
+// Sort each flag Claude wrote: "false" (factually wrong), "expected" (one the teaser calls for), or "filler".
+function classifyFlag(note, text, expected) {
+  const wrong = FALSE_FLAGS.find((c) => c.test(note, text, expected));
+  if (wrong) return { kind: "false", why: wrong.why };
+  const match = expected.flags.find((name) => FLAGS[name].every((re) => re.test(note)));
+  return match ? { kind: "expected", why: match } : { kind: "filler", why: "not one of the flags this teaser calls for" };
+}
+
 const money = (n) => (n == null ? "blank" : "$" + Number(n).toLocaleString("en-US"));
 const show = (field, v) => (NUMBERS.includes(field) ? money(v) : v == null ? "blank" : `"${v}"`);
 
-function score(expected, got) {
+function score(expected, got, text) {
   const f = got.fields;
   const want = expected.fields;
   const accepted = (field, v) => v === want[field] || (expected.accept?.[field] || []).includes(v);
@@ -64,33 +97,73 @@ function score(expected, got) {
   for (const phrase of expected.forbidden || []) {
     if (f.summary.toLowerCase().includes(phrase.toLowerCase())) notes["No guessing"].push(`summary says "${phrase}"`);
   }
-  // 4. Flags what matters: the flags field (if the server sends one) plus the summary.
-  const flagText = [...(Array.isArray(f.flags) ? f.flags.map((fl) => fl.note) : []), f.summary].join("\n");
+  // 4. Flags what matters, and only what matters.
+  // (a) every expected flag appears in the flags field or the summary;
+  // (b) no false flags; (c) at most MAX_FILLER filler flags. (b) and (c) look at the flags field only.
+  const flags = Array.isArray(f.flags) ? f.flags : [];
+  const flagText = [...flags.map((fl) => fl.note), f.summary].join("\n");
   for (const flag of expected.flags) {
     if (!FLAGS[flag].every((re) => re.test(flagText))) notes.Flags.push(`missing flag: ${flag}`);
   }
-  return notes;
+  const sorted = flags.map((fl) => ({ ...fl, ...classifyFlag(fl.note, text, expected) }));
+  for (const fl of sorted.filter((x) => x.kind === "false")) notes.Flags.push(`false flag (${fl.why}): "${fl.note}"`);
+  const filler = sorted.filter((x) => x.kind === "filler");
+  if (filler.length > MAX_FILLER) notes.Flags.push(`${filler.length} filler flags (max ${MAX_FILLER}): ${filler.map((x) => `"${x.note}"`).join("; ")}`);
+  return { notes, sorted };
 }
 
-// For any run other than "before": a per-teaser, per-rule comparison with eval/results-before.json.
-function compareWithBefore(rows) {
-  const beforePath = path.join(HERE, "results-before.json");
-  if (label === "before" || !fs.existsSync(beforePath)) return [];
-  const before = Object.fromEntries(JSON.parse(fs.readFileSync(beforePath, "utf8")).map((b) => [b.file, b]));
-  const cell = (b, a) => (b === a ? (a ? "✅" : "❌") : b ? "✅ → ❌" : "❌ → ✅");
-  const totals = { before: 0, after: 0 };
-  const lines = rows.map((r, i) => {
-    const b = before[r.t.file];
-    if (!b) return `| ${i + 1} | \`${r.t.file}\` | ${RULES.map(() => "n/a").join(" | ")} | – → ${r.points}/4 |`;
-    totals.before += b.points; totals.after += r.points;
-    return `| ${i + 1} | \`${r.t.file}\` | ${RULES.map((rule, j) => cell(b.notes[rule].length === 0, r.pass[j])).join(" | ")} | ${b.points}/4 → ${r.points}/4 |`;
-  });
+// Re-score a saved run (eval/results-<label>.json) with the current rules.
+function rescore(runLabel, teasers) {
+  const file = path.join(HERE, `results-${runLabel}.json`);
+  if (!fs.existsSync(file)) throw new Error(`no saved run ${file}`);
+  const saved = Object.fromEntries(JSON.parse(fs.readFileSync(file, "utf8")).map((b) => [b.file, b.response]));
+  return teasers.map((t) => scoreRow(t, saved[t.file] || { status: 0 }));
+}
+
+function scoreRow(t, got) {
+  let notes, sorted = [];
+  if (got.status !== 200 || !got.fields) {
+    const msg = `request failed (HTTP ${got.status}${got.error ? ", " + got.error.code : ""})`;
+    notes = Object.fromEntries(RULES.map((r) => [r, [msg]]));
+  } else {
+    ({ notes, sorted } = score(t, got, fs.readFileSync(path.join(HERE, "teasers", t.file), "utf8")));
+  }
+  const pass = RULES.map((r) => notes[r].length === 0);
+  return { t, got, notes, sorted, pass, points: pass.filter(Boolean).length };
+}
+
+// Side-by-side comparison of earlier runs and this one, all scored with the current rules.
+function compareRuns(runs) {
+  if (runs.length < 2) return [];
+  const names = runs.map((r) => r.label);
+  const n = runs[0].rows.length;
+  const sum = (rows) => rows.reduce((s, r) => s + r.points, 0);
   return [
-    `## Before vs ${label}`, "",
-    `| # | Teaser | ${RULES.join(" | ")} | Score |`,
-    `| --- | --- | ${RULES.map(() => "---").join(" | ")} | --- |`,
-    ...lines,
-    `| | **Total** | | | | | **${totals.before}/40 → ${totals.after}/40** |`, "",
+    `## Comparison: ${names.join(" → ")}`, "",
+    "Every column is scored with the current rubric (strict rule 4), re-scored from the saved answers.", "",
+    `| # | Teaser | ${names.join(" | ")} |`,
+    `| --- | --- | ${names.map(() => "---").join(" | ")} |`,
+    ...runs[0].rows.map((r, i) => `| ${i + 1} | \`${r.t.file}\` | ${runs.map((run) => {
+      const row = run.rows[i];
+      const failed = RULES.filter((_, j) => !row.pass[j]);
+      return `${row.points}/4${failed.length ? " (❌ " + failed.join(", ") + ")" : ""}`;
+    }).join(" | ")} |`),
+    `| | **Total** | ${runs.map((run) => `**${sum(run.rows)}/${n * 4}**`).join(" | ")} |`, "",
+    `| Rule | ${names.join(" | ")} |`,
+    `| --- | ${names.map(() => "---").join(" | ")} |`,
+    ...RULES.map((rule, j) => `| ${rule} | ${runs.map((run) => `${run.rows.filter((r) => r.pass[j]).length}/${n}`).join(" | ")} |`), "",
+  ];
+}
+
+function flagListing(rows) {
+  const icon = { expected: "✅ expected", filler: "➖ filler", false: "❌ false" };
+  return [
+    "## Every flag Claude wrote", "",
+    ...rows.flatMap((r, i) => [
+      `**${i + 1}. ${r.t.file}** (expected: ${r.t.flags.length ? r.t.flags.join(", ") : "none"})`,
+      ...(r.sorted.length ? r.sorted.map((fl) => `- ${icon[fl.kind]} [${fl.field}] ${fl.note}${fl.kind === "filler" ? "" : ` *(${fl.why})*`}`) : ["- (no flags)"]),
+      "",
+    ]),
   ];
 }
 
@@ -106,6 +179,14 @@ async function extract(text) {
 
 async function main() {
   const { teasers } = JSON.parse(fs.readFileSync(path.join(HERE, "expected.json"), "utf8"));
+  if (rescoreLabels) {
+    for (const l of rescoreLabels.map(cleanLabel)) {
+      const rows = rescore(l, teasers);
+      console.log(`${l}: ${rows.reduce((s, r) => s + r.points, 0)}/${rows.length * 4}`);
+      rows.forEach((r, i) => { const bad = RULES.filter((_, j) => !r.pass[j]); if (bad.length) console.log(`  ${i + 1}. ${r.t.file}: ${bad.map((b) => b + ": " + r.notes[b].join("; ")).join(" | ")}`); });
+    }
+    return;
+  }
   const rows = [];
   let totalCost = 0, inTokens = 0, outTokens = 0, model = "";
 
@@ -116,16 +197,8 @@ async function main() {
     if (got.cost) { totalCost += got.cost.usd; inTokens += got.cost.inputTokens; outTokens += got.cost.outputTokens; }
     if (got.model) model = got.model;
 
-    let notes;
-    if (got.status !== 200 || !got.fields) {
-      const msg = `request failed (HTTP ${got.status}${got.error ? ", " + got.error.code : ""})`;
-      notes = Object.fromEntries(RULES.map((r) => [r, [msg]]));
-      if (got.status === 429) console.log("rate limited: wait 15 minutes and run again.");
-    } else {
-      notes = score(t, got);
-    }
-    const pass = RULES.map((r) => notes[r].length === 0);
-    rows.push({ t, got, notes, pass, points: pass.filter(Boolean).length });
+    if (got.status === 429) console.log("rate limited: wait 15 minutes and run again.");
+    rows.push(scoreRow(t, got));
     console.log(`${rows.at(-1).points}/4`);
   }
 
@@ -155,10 +228,11 @@ async function main() {
         ...(r.got.fields && "flags" in r.got.fields ? [`- Flags Claude wrote: ${flagNotes.length ? flagNotes.map((n) => `"${n}"`).join("; ") : "none"}`] : []),
         `- Summary Claude wrote: "${(r.got.fields?.summary || "").replace(/\s+/g, " ")}"`, ""];
     }),
-    ...compareWithBefore(rows),
+    ...compareRuns([...compareLabels.map((l) => ({ label: l, rows: rescore(l, teasers) })), { label, rows }]),
+    ...(rows.some((r) => r.got.fields && "flags" in r.got.fields) ? flagListing(rows) : []),
     "## How to read this",
     "",
-    "- Flags are detected by keywords in Claude's flags field and summary. Patterns are in `eval/run-eval.js`.",
+    "- Flags are sorted by keyword checks (patterns in `eval/run-eval.js`): expected flags can appear in the flags field or the summary; false and filler flags are judged on the flags field only. Keyword checks can misjudge a flag, so read the flag list above.",
     `- Claude's full answers are saved in \`eval/results-${label}.json\`.`,
     "",
   ].join("\n");
