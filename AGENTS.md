@@ -76,3 +76,4 @@ Get explicit approval from the human builder before:
 ### Rules from real mistakes
 - **Do not claim a live AI test passed when only mocked tests have run.** (Happened in Build 2.) Say which tests used a mock and which made a real call to Claude.
 - **The server reads `.env` only at startup; restart it after changing keys.** (Happened in Build 2.) On Render, changing an environment variable redeploys the service.
+- **If any step of a command fails, stop and tell me. Never continue into paid API calls (like the eval) without my approval.** (Happened in Build 4: a failed patch let the eval run 10 unapproved Claude calls.)
