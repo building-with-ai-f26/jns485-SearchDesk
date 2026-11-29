@@ -50,8 +50,10 @@ const FLAGS = {
 
 // Rule 4 (b): flags that are factually wrong. Each check gets the flag's note, the teaser text, and the expected answers.
 const FALSE_FLAGS = [
+  // Counts only a flag that actually says "Adjusted EBITDA" (a flag that just mentions add-backs, like an SDE
+  // range "depending on owner add-backs", is not an Adjusted EBITDA warning).
   { why: "Adjusted EBITDA warning, but the teaser never says \"adjusted\"",
-    test: (note, text) => /add(ed)?[- ]?backs?|subtract.{0,20}salary/i.test(note) && !/adjusted/i.test(text) },
+    test: (note, text) => /adjusted\s+ebitda/i.test(note) && !/adjusted/i.test(text) },
   { why: "says something isn't modeled (the model handles seller notes, investors, SBA/bank loans, working capital, closing costs)",
     test: (note) => /not (be )?model(l)?ed|isn'?t model(l)?ed|outside (of )?the model|model (does not|doesn'?t|can'?t|cannot) (handle|include)/i.test(note) },
   { why: "\"cash flow\" warning, but the teaser never says \"cash flow\"",
