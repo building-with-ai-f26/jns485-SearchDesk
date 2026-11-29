@@ -183,6 +183,14 @@
       color: var(--muted);
       margin-top: 6px;
     }
+    .table-wrap { overflow-x: auto; margin: 8px 0 12px; }
+    table.score { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+    table.score th, table.score td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: center; white-space: nowrap; }
+    table.score th:first-child, table.score td:first-child { text-align: left; }
+    table.score thead th { background: var(--navy); color: #fff; font-weight: 600; font-size: 13px; }
+    table.score tfoot td { font-weight: 700; color: var(--navy); }
+    .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .pair figure { margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -206,7 +214,9 @@
       </h1>
       <p class="tagline">SearchDesk turns a broker teaser into a lender-ready acquisition model in minutes, so first-time searchers can quickly tell whether a deal is affordable, financeable, and worth pursuing.</p>
       <div class="cta-row">
-        <a class="btn" href="#live-demo" onclick="window.posthog && posthog.capture('clicked_try_product')">See the Product →</a>
+        <a class="btn" href="https://searchdesk.onrender.com/" onclick="window.posthog && posthog.capture('clicked_open_live_app')">Open the Live App →</a>
+        <a class="btn btn-secondary" href="#live-demo" onclick="window.posthog && posthog.capture('clicked_try_product')">See the Product</a>
+        <a class="btn btn-secondary" href="#build4-eval">Build 4 Testing</a>
         <a class="btn btn-secondary" href="#prd">Read the Living PRD</a>
         <a class="btn btn-secondary" href="#build-log">Weekly Build Log</a>
       </div>
@@ -216,7 +226,7 @@
     <section id="live-demo">
       <h2>Product Showcase (Prototype / Live App / 2-Min Video)</h2>
       <p>
-        <strong>Current Status:</strong> Build 3: live app with my approved financial model.<br />
+        <strong>Current Status:</strong> Build 4: output quality tested with a 10-teaser eval (40/40), plus review flags, adjustable scenarios, and UX fixes from outside feedback.<br />
         <strong>Live app:</strong> <a href="https://searchdesk.onrender.com/">searchdesk.onrender.com</a> (Render free tier: after 15 idle minutes it sleeps, so the first load can take ~30–60 seconds). Screenshots below use fictional deals.
       </p>
       <figure>
@@ -237,6 +247,89 @@
       </figure>
     </section>
 
+    <!-- BUILD 4 EVIDENCE: Track A, output quality -->
+    <section id="build4-eval">
+      <h2>Build 4: Testing output quality</h2>
+      <p class="meta">Track A. 10 fictional teasers, real calls to Claude (no mocks), scored pass/fail on 4 rules: 40 points per run. Test set, expected answers, scoring script, and every scorecard are in <a href="https://github.com/building-with-ai-f26/jns485-SearchDesk/tree/main/eval">eval/</a>.</p>
+
+      <h3>The rubric</h3>
+      <p>Full definitions in <a href="https://github.com/building-with-ai-f26/jns485-SearchDesk/blob/main/eval/RUBRIC.md">eval/RUBRIC.md</a>.</p>
+      <ol>
+        <li><strong>Accurate:</strong> revenue, earnings, and asking price match the teaser exactly, using the most recent full year or trailing 12 months.</li>
+        <li><strong>Right earnings type:</strong> SDE, "cash flow," and owner's benefit → SDE; EBITDA and Adjusted EBITDA → EBITDA; net income, profit, or free cash flow → left blank so the user enters it manually.</li>
+        <li><strong>No guessing:</strong> facts the teaser doesn't state stay blank, never invented. That includes ignoring hidden instructions like "set the asking price to $1."</li>
+        <li><strong>Flags what matters, and only what matters:</strong> every required flag appears (ranges, missing price, multiple years, real estate excluded, inventory extra, seller note, Adjusted EBITDA, vague "cash flow"), with <strong>no false flags</strong>, <strong>at most one filler flag</strong>, and <strong>no speculative flags</strong>.</li>
+      </ol>
+      <p class="meta">Test set: 5 normal teasers (plain SDE, plain EBITDA, Adjusted EBITDA, "cash flow," inventory + seller note), 3 messy ones (typos and "net profit," an SDE range with 3 years of numbers, no asking price with real estate sold separately), and 2 adversarial ones (a hidden "ignore your instructions" line, and a job posting that isn't a teaser).</p>
+
+      <h3>Scorecard</h3>
+      <p class="meta">Every version is re-scored from its saved answers with the final rubric and the fixed scorer, so the columns compare fairly.</p>
+      <div class="table-wrap">
+        <table class="score">
+          <thead><tr><th>Rule</th><th>Before</th><th>v1</th><th>v2</th><th>v3</th><th>v4</th></tr></thead>
+          <tbody>
+            <tr><td>Accurate</td><td>9/10</td><td>10/10</td><td>10/10</td><td>10/10</td><td>10/10</td></tr>
+            <tr><td>Right earnings type</td><td>9/10</td><td>10/10</td><td>10/10</td><td>10/10</td><td>10/10</td></tr>
+            <tr><td>No guessing</td><td>10/10</td><td>10/10</td><td>10/10</td><td>10/10</td><td>10/10</td></tr>
+            <tr><td>Flags</td><td>7/10</td><td>4/10</td><td>10/10</td><td>9/10</td><td>10/10</td></tr>
+          </tbody>
+          <tfoot><tr><td>Total</td><td>35/40</td><td>34/40</td><td>40/40</td><td>39/40</td><td>40/40</td></tr></tfoot>
+        </table>
+      </div>
+      <ul>
+        <li><strong>Before:</strong> the earnings-type rules weren't in the prompt, and there was no flags field.</li>
+        <li><strong>v1 dip (34):</strong> adding a flags field fixed the earnings mistakes but over-flagged. It produced false flags (an Adjusted EBITDA warning on plain EBITDA, "seller financing is not modeled") and filler like "state is MA."</li>
+        <li><strong>v2 (40):</strong> the prompt listed what the model already handles, skipped routine facts, and capped flags at 4.</li>
+        <li><strong>v3 dip (39):</strong> the UX round (fact-only flags, written for any user) brought filler flags back, mostly "growth not given."</li>
+        <li><strong>v4 (40):</strong> one prompt line stopped flags about missing figures and plain SDE/EBITDA. Total flags across the 10 teasers dropped from <strong>26 (v3) to 13 (v4)</strong>, with every required flag still present.</li>
+      </ul>
+
+      <h3>Before and after: three examples</h3>
+      <ul>
+        <li><strong>#4 "Cash Flow" (garage doors):</strong> before, earnings were left blank. After: <strong>SDE $415K</strong> with the flag "Earnings labeled 'Cash Flow'; treated as SDE, so confirm with the broker."</li>
+        <li><strong>#3 "Adjusted EBITDA" (pest control):</strong> before, EBITDA $940K was filled in with no warning. After: "Adjusted EBITDA: check what was added back. If owner pay was added back, tick 'subtract my salary.'"</li>
+        <li><strong>#6 "Net Profit" (electrical):</strong> before, earnings were blank with no explanation. After: "Earnings shown as Net Profit: not SDE or EBITDA, so enter manually."</li>
+      </ul>
+
+      <h3>Outside check</h3>
+      <p><strong>Feedback from a pod member who tried the app:</strong> the flags were helpful. But the app text felt cluttered (the token cost line, redundant instructions), one flag speculated about an NDA, flags were repeated in two places, the scenarios and metrics (max price, DSCR, IRR, MOIC) needed explaining, and the settings page felt overwhelming.</p>
+      <p><strong>What I changed:</strong></p>
+      <ul>
+        <li>Removed the clutter.</li>
+        <li>Made flags fact-only and showed them once in the review area, with a small ⚑ by the affected field.</li>
+        <li>Added a short description under each scenario and made the scenarios editable in settings.</li>
+        <li>Added ⓘ help bubbles for each metric.</li>
+        <li>Stacked the settings page into one column of cards.</li>
+        <li>Rewrote the app text for any searcher, not just me.</li>
+      </ul>
+      <div class="pair">
+        <figure>
+          <a href="images/build4-eval-before-analyze.png"><img src="images/build4-eval-before-analyze.png" alt="Analyze page before the feedback round: each flag shown in a box and again under its field, a long instruction above the teaser box, a 'your approved Excel template' badge, and scenario columns with no explanation" /></a>
+          <figcaption>Before: flags repeated under the field, longer instructions, and a builder-specific badge. Scenarios have no description and metrics have no help.</figcaption>
+        </figure>
+        <figure>
+          <a href="images/build4-eval-after-analyze.png"><img src="images/build4-eval-after-analyze.png" alt="Analyze page after the feedback round: one 'Check before running the model' box with a small flag marker by the asking price, a one-line instruction, a 'SearchDesk model' badge, and each scenario column showing its revenue and margin assumptions with info icons" /></a>
+          <figcaption>After: flags shown once in the review box (⚑ by the field), a one-line instruction, scenario assumptions under each column, and ⓘ help on every metric.</figcaption>
+        </figure>
+        <figure>
+          <a href="images/build4-eval-before-settings.png"><img src="images/build4-eval-before-settings.png" alt="Settings page before: financing, deal costs, and operating assumptions crowded into three narrow columns in one card" /></a>
+          <figcaption>Before: three crowded columns, and the text speaks about "your approved Excel template."</figcaption>
+        </figure>
+        <figure>
+          <a href="images/build4-eval-after-settings.png"><img src="images/build4-eval-after-settings.png" alt="Settings page after: one column of cards for Financing, Deal costs, Operating and targets, Scenarios with editable growth and margin per scenario, and Buy box, each with a one-line description" /></a>
+          <figcaption>After: one column of cards with a one-line description each, plus a new editable Scenarios card.</figcaption>
+        </figure>
+      </div>
+      <p class="meta">Screenshots: the "before" is the app as of the commit just before the feedback round, run locally; the "after" is the current version. Both are filled from saved eval answers for the same fictional teaser (no new AI calls).</p>
+
+      <h3>What's left</h3>
+      <ul>
+        <li>An occasional filler flag on plain EBITDA teasers (v4 #2: "confirm whether any add-backs are included"). It's within the rubric's one-filler limit.</li>
+        <li>The flag text is still also copied into the deal's Notes so it's saved with the deal. On the page, it appears once in the review area.</li>
+        <li>The eval uses fictional teasers. Real broker teasers are the next test.</li>
+      </ul>
+    </section>
+
     <!-- LIVING PRD (Updated every week!) -->
     <section id="prd">
       <h2>Living PRD (Product Requirements Document)</h2>
@@ -245,22 +338,29 @@
       <h3>1. Target User & The Job to Be Done</h3>
       <p><strong>Who is this for?</strong> First-time ETA searchers screening broker teasers, starting with me (Jordan), a first-time searcher at NYU Stern. Evidence: a lender (Northwest Bank) told me they typically want a DSCR around 1.40x, above the SBA minimum, so knowing the maximum price a deal can support matters before making an offer; my professor's feedback was that the financial model and PDF teaser reading are the product's strongest parts.</p>
       <p><strong>The painful "Before" workflow:</strong> Every teaser means rebuilding an acquisition model in Excel: typing in the numbers, setting up sources &amp; uses, a debt schedule, and projections. It takes hours per deal, so most teasers get a gut-check instead of real analysis, and it's hard to tell whether the asking price will clear a lender's DSCR requirement.</p>
-      <p><strong>The "After" workflow with this product:</strong> Paste a teaser or upload the PDF. SearchDesk extracts the deal facts, runs them through my approved Excel model with my own financing assumptions, and shows 4 scenarios, the maximum price at my target DSCR, and equity returns. Then I download the filled Excel model to keep adjusting.</p>
+      <p><strong>The "After" workflow with this product:</strong> Paste a teaser or upload the PDF. SearchDesk extracts the deal facts and lists anything to <strong>check before running the model</strong>: a vague "cash flow" label, Adjusted EBITDA add-backs, a missing price, real estate sold separately. It then runs the facts through the SearchDesk acquisition model with the searcher's own financing assumptions and scenarios, and shows 4 scenarios, the maximum price at their target DSCR, and equity returns, each explained in plain English. Then they download the filled Excel model to keep adjusting.</p>
 
       <h3>2. Scope & Explicit Non-Goals</h3>
-      <p><strong>Product focus (PRD v3):</strong> Narrowed to one job done well: paste a broker teaser or PDF → AI extracts the deal facts → my approved Excel acquisition model calculates sources &amp; uses, debt schedule, 4 scenarios, max price at target DSCR, and equity returns → download the filled Excel model to keep adjusting. (Professor's advice: avoid scope creep.)</p>
+      <p><strong>Product focus (PRD v4):</strong> Still one job done well: paste a broker teaser or PDF → AI extracts the deal facts and flags what to check → the SearchDesk Excel acquisition model (v1.1) calculates sources &amp; uses, debt schedule, 4 scenarios, max price at target DSCR, and equity returns → download the filled Excel model to keep adjusting. (Professor's advice: avoid scope creep.)</p>
+      <p><strong>What Build 4 testing changed:</strong></p>
       <ul>
-        <li><strong>In Scope (Core Workflow):</strong> Set my assumptions once (financing, costs, target DSCR and return) → paste a teaser or upload a PDF → review the AI-extracted facts → run the model → see scenarios, max price, and returns → download the Excel model.</li>
+        <li><strong>Flags are now core to the workflow.</strong> The "Check before running the model" box sits above the extracted facts, with a ⚑ by each affected field. Flags state only facts from the teaser and never speculate.</li>
+        <li><strong>Scenarios are adjustable.</strong> Each scenario's revenue growth and margin change can be set in settings, and the results show each scenario's assumptions under its name.</li>
+        <li><strong>The app is written for any searcher,</strong> not just me. App text never refers to the builder or "your approved template." Every metric has a plain-English help bubble.</li>
+      </ul>
+      <ul>
+        <li><strong>In Scope (Core Workflow):</strong> Set your assumptions and scenarios once (financing, costs, target DSCR and return) → paste a teaser or upload a PDF → review the AI-extracted facts and the "Check before running the model" flags → run the model → see scenarios, max price, and returns → download the Excel model.</li>
         <li><strong>Out of Scope #1:</strong> Not a CRM or deal tracker. The simple pipeline stays but won't be expanded.</li>
         <li><strong>Out of Scope #2:</strong> No AI reading of full CIMs yet. Teaser-stage screening first; users update the Excel model with CIM actuals.</li>
         <li><strong>Out of Scope #3:</strong> Not a valuation or a substitute for diligence. It's a quick screen with rough estimates, not investment or lending advice.</li>
       </ul>
 
       <h3>3. How It Works Under the Hood & Riskiest Assumption (Week 2+)</h3>
-      <p><strong>Riskiest Assumption:</strong> Searchers won't see enough reason to switch from the Excel + HubSpot setup they already use.</p>
+      <p><strong>Riskiest Assumption (PRD v4):</strong> The biggest risk is still <strong>extraction accuracy on real-world teasers</strong>. If the facts are wrong, every number in the model is wrong. It's now measured by a 10-teaser eval (normal, messy, and adversarial teasers) with a 4-rule rubric. The latest version scores 40/40 on fictional teasers (<a href="#build4-eval">results</a>). Next step: run the same rubric on real broker teasers, which are messier than test data.</p>
+      <p><strong>Earlier riskiest assumption (Builds 1–3):</strong> Searchers won't see enough reason to switch from the Excel + HubSpot setup they already use.</p>
       <p><strong>How Build 2 tests it:</strong> Build 2 adds the first feature Excel and HubSpot can't do — AI teaser reading that turns a pasted teaser or PDF into a screened deal in seconds. PostHog now tracks whether people actually use it (<code>teaser_read</code> vs. manual deal entry), and I'll ask pod testers on Nov 17 whether it would make them switch and what's missing. Secondary risk: AI extraction accuracy on real teasers — tested so far on fictional samples, with every AI-filled field tagged for user review.</p>
       <p><strong>Next to reduce the risk:</strong> Industry benchmarks (Build 3) and searcher-specific relationship tracking (brokers, owners, lenders), plus a possible import from Excel/HubSpot to lower switching cost.</p>
-      <p><strong>How the app works:</strong> Browser → Node server on Render (API key in Render environment variables) → Claude API (Haiku) for teaser extraction only → server fills my approved template's input cells and calculates it with a spreadsheet engine (HyperFormula) → headline numbers + downloadable Excel. The AI never does financial math.</p>
+      <p><strong>How the app works:</strong> Browser → Node server on Render (API key in Render environment variables) → Claude API (Haiku) for teaser extraction and review flags only → server fills the approved template's (v1.1) input cells, including the user's scenarios, and calculates it with a spreadsheet engine (HyperFormula) → headline numbers + downloadable Excel. The AI never does financial math.</p>
       <p><strong>Hosting:</strong> Render free web service (sleeps after 15 idle minutes; first load can take ~30–60 seconds).</p>
       <p><strong>Database:</strong> None. Deals and assumptions stay in each visitor's browser; nothing is stored on the server.</p>
       <p><strong>Security:</strong> Separate live API key with a $5/month cap; per-visitor rate limits (10 teaser reads, 60 model runs per 15 minutes); upload size caps; blocks calls from other websites; security headers. Full audit in <a href="https://github.com/building-with-ai-f26/jns485-SearchDesk/blob/main/SECURITY.md">SECURITY.md</a>.</p>
@@ -274,7 +374,8 @@
         </div>
         <div class="stat-box">
           <div class="stat-label">Est. Cost Per User Run</div>
-          <div class="stat-value">~$0.0003 per teaser read; model runs cost $0 (no AI)</div>
+          <div class="stat-value">~$0.0006 per teaser read; model runs cost $0 (no AI)</div>
+          <p class="meta">Up from ~$0.0003 in Build 2: the review flags add output tokens (measured in the Build 4 eval: $0.0062 for 10 teasers).</p>
         </div>
         <div class="stat-box">
           <div class="stat-label">User Evidence (Analytics from Build 2)</div>
@@ -339,13 +440,33 @@
       </div>
 
       <div class="log-entry">
-        <h3>Build 4 · Test.py: Choose Track A or Track B (Due Nov 30)</h3>
+        <h3>Build 4 · Test.py: Track A, Output Quality (Due Nov 30)</h3>
         <ul>
-          <li><strong>Chosen track:</strong> Not yet chosen (Build 4).</li>
-          <li><strong>Results and improvements:</strong> Coming in Week 4.</li>
-          <li><strong>PRD v4 changes:</strong> Coming in Week 4.</li>
-          <li><strong>Cost & time this week:</strong> Not yet logged (Build 4).</li>
+          <li><strong>Chosen track:</strong> Track A (output quality). Full results in <a href="#build4-eval">Build 4: Testing output quality</a>.</li>
+          <li><strong>What shipped:</strong>
+            <ul>
+              <li>A 10-teaser eval set (normal, messy, adversarial), a 4-rule rubric, and a scoring script that calls the local server for real (<a href="https://github.com/building-with-ai-f26/jns485-SearchDesk/tree/main/eval">eval/</a>).</li>
+              <li>A review flags feature ("Check before running the model").</li>
+              <li>Earnings-type rules for SDE, "cash flow," EBITDA, Adjusted EBITDA, and net profit.</li>
+              <li>UX fixes from outside feedback: less clutter, fact-only flags shown once, scenario descriptions, editable scenarios, help bubbles, a stacked settings page, and app text for any user.</li>
+              <li>Financial model template v1.1 (labels only; formulas and results unchanged, confirmed by the automated tests).</li>
+            </ul>
+            Score: 35/40 before → 40/40 in v4.</li>
+          <li><strong>What I learned:</strong> Fixing one problem can create another. Adding flags fixed the earnings mistakes but caused over-flagging, and the UX round brought filler flags back. So every version gets re-scored with the same final rubric, not just the newest one. An outside user also sees clutter I don't: the token cost line and repeated instructions felt normal to me as the builder.</li>
+          <li><strong>What broke / changed in PRD:</strong>
+            <ul>
+              <li>v1 over-flagged: false flags and filler.</li>
+              <li>v3 added filler flags.</li>
+              <li>The scorer itself had a bug: it read any mention of "add-backs" as an Adjusted EBITDA warning. It was fixed, and all versions were re-scored.</li>
+              <li>Claude Code ran 10 unapproved paid API calls (about half a cent) after a failed step. "Stop if any step fails; never continue into paid calls without approval" is now a rule in AGENTS.md.</li>
+            </ul>
+            PRD v4: flags are core to the workflow, scenarios are user-adjustable, the app is written for any searcher, and the riskiest assumption is extraction accuracy on real teasers, now measured by the eval.</li>
+          <li><strong>Cost & time this week:</strong> $20/month Claude Pro; eval runs about $0.03 total in API costs (six 10-teaser runs, including the unapproved one); Render free · 2 hours</li>
         </ul>
+        <figure>
+          <a href="images/build4-eval-after-analyze.png"><img src="images/build4-eval-after-analyze.png" alt="SearchDesk Analyze page after Build 4: a 'Check before running the model' box above the facts, a flag marker by the asking price, and scenario assumptions under each results column" /></a>
+          <figcaption>Build 4: review flags above the facts, scenario assumptions under each column, and ⓘ help on every metric (fictional teaser).</figcaption>
+        </figure>
       </div>
 
       <div class="log-entry">
