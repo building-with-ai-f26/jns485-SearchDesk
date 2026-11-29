@@ -34,7 +34,7 @@ Also included, but not being expanded: a buy box check (target industries, state
 | [`app/index.html`](./app/index.html) | The SearchDesk prototype: one web page (no libraries). |
 | [`server.js`](./server.js) | Small server: serves the app, handles AI teaser reading with Claude (key read from `.env`), and the financial model routes. |
 | [`model.js`](./model.js) | Fills and calculates the approved Excel template (no hand-written financial math). |
-| [`model/`](./model/) | The approved financial model template, v1.0. Read-only. |
+| [`model/`](./model/) | The approved financial model template, v1.1. Read-only. |
 | [`test-data/`](./test-data/) | Fictional sample teasers (text and PDF) for trying AI teaser reading. |
 | [`docs/index.html`](./docs/index.html) | Public Product Page, living PRD, and weekly build log (published with GitHub Pages). |
 | [`docs/images/`](./docs/images/) | Prototype screenshots used on the Product Page. |

@@ -9,7 +9,7 @@
   <!--
     SearchDesk prototype.
     One self-contained file: plain HTML, CSS, and JavaScript. No libraries, no API keys.
-    Financial numbers come only from the approved Excel template, calculated by the server (POST /api/model).
+    Financial numbers come only from the SearchDesk Excel model template, calculated by the server (POST /api/model).
     Deals, buy box, and My assumptions are saved in this browser's localStorage.
   -->
   <style>
@@ -105,8 +105,18 @@
     .flags-box h3 { margin: 0 0 6px; }
     .flags-box ul { margin: 0; padding-left: 18px; }
     .flags-box li { margin: 3px 0; }
+    .flags-box li { scroll-margin: calc(var(--nav-h, 64px) + 24px); border-radius: 4px; transition: background-color .8s; }
+    .flags-box li.flash { background: #f3e3a0; }
     .flag-field { font-weight: 600; color: var(--gold-text); }
-    .field-flag { margin: 5px 0 0; font-size: 12.5px; color: var(--gold-text); background: var(--gold-soft); border-left: 3px solid var(--gold); border-radius: 4px; padding: 4px 8px; }
+    /* Small ⚑ next to a field that has a flag; the full text is only in the box above */
+    .field.has-flag { position: relative; }
+    .flag-mark { position: absolute; top: -2px; right: 0; border: 1px solid #ecd98f; background: var(--gold-soft); color: var(--gold-text); border-radius: 999px; font: inherit; font-size: 12px; font-weight: 700; line-height: 1; padding: 3px 7px; cursor: pointer; }
+    .flag-mark:hover { background: #f3e3a0; }
+
+    /* ---------- Help bubbles (ⓘ): tap or click to open, works on phones ---------- */
+    .info { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin: -3px 0 -3px 2px; padding: 0; border: none; border-radius: 50%; background: transparent; color: inherit; font: inherit; font-size: 14px; line-height: 1; font-weight: 400; cursor: pointer; opacity: 0.7; vertical-align: middle; text-transform: none; }
+    .info:hover, .info[aria-expanded="true"] { opacity: 1; }
+    .info-pop { position: fixed; z-index: 60; max-width: min(300px, calc(100vw - 32px)); background: var(--navy); color: #fff; font-size: 13px; line-height: 1.45; font-weight: 400; text-transform: none; letter-spacing: 0; text-align: left; white-space: normal; padding: 10px 12px; border-radius: 8px; box-shadow: 0 8px 24px rgba(20, 33, 61, .28); }
     .edit-banner { margin-top: 14px; display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; background: var(--navy-soft); border-left: 4px solid var(--gold); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
 
     /* ---------- Buttons (one set everywhere) ---------- */
@@ -160,7 +170,6 @@
     .teaser-status:empty { display: none; }
     .teaser-status.error { color: var(--bad); background: var(--bad-bg); border: 1px solid var(--bad-border); border-radius: 8px; padding: 8px 10px; }
     .teaser-status.ok { color: var(--text); background: var(--gold-soft); border: 1px solid #ecd98f; border-radius: 8px; padding: 8px 10px; }
-    .teaser-status .cost { display: block; color: var(--muted); margin-top: 4px; }
     .ai-tag { font-size: 10px; font-weight: 700; letter-spacing: 0.05em; background: var(--gold); color: var(--navy); padding: 2px 7px; border-radius: 999px; vertical-align: middle; }
     /* Fields the AI filled stay highlighted until you edit them */
     .field.ai-filled input, .field.ai-filled select, .field.ai-filled textarea, .field.ai-filled .seg {
@@ -191,7 +200,7 @@
     .form-msg.error { color: var(--bad); }
     .form-msg.ok { color: var(--good); font-weight: 600; }
 
-    /* ---------- Step 3: financial model (numbers come only from the approved Excel template) ---------- */
+    /* ---------- Step 3: financial model (numbers come only from the SearchDesk Excel model template) ---------- */
     .src-badge { font-size: 11px; font-weight: 600; background: var(--navy-soft); color: var(--navy); padding: 2px 8px; border-radius: 999px; letter-spacing: 0; }
     .model-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 6px; }
     .model-status { font-size: 13px; margin: 10px 0 0; color: var(--muted); }
@@ -223,6 +232,9 @@
     table.model thead th { font-size: 12px; color: #fff; background: var(--navy); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
     table.model thead th:first-child { text-align: left; border-top-left-radius: 8px; }
     table.model thead th:last-child { border-top-right-radius: 8px; }
+    table.model thead th { vertical-align: top; }
+    .scen-sub { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 400; text-transform: none; letter-spacing: 0; opacity: 0.85; white-space: normal; }
+    .scen-card .scen-sub { opacity: 1; color: var(--muted); margin: -2px 0 8px; font-size: 12.5px; }
     .sig { display: inline-block; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
     .sig.ok { color: var(--good); background: var(--good-bg); }
     .sig.bad { color: var(--bad); background: var(--bad-bg); }
@@ -234,7 +246,19 @@
     .scen-card dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
     .disclaimer { font-size: 12px; color: var(--muted); margin: 12px 0 0; }
 
-    /* ---------- My settings ---------- */
+    /* ---------- My settings: one column of full-width cards ---------- */
+    .settings-stack { max-width: 760px; margin: 0 auto; }
+    .settings-stack .card { padding: 28px 32px; margin-bottom: 24px; }
+    .settings-stack .card-head { margin-bottom: 22px; }
+    .settings-stack .field { margin-bottom: 18px; }
+    .settings-stack .field label { font-weight: 500; }
+    .settings-stack .row2 { gap: 0 24px; align-items: end; }
+    .settings-reset { margin: -4px 0 28px; text-align: center; }
+    .scen-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px 24px; align-items: center; }
+    .scen-grid .scen-col { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .scen-grid .scen-name { font-weight: 600; color: var(--navy); }
+    .scen-grid .field { margin: 0; }
+    .scen-grid .field label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .assume-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; margin-bottom: 8px; }
     .assume-grid h3 { margin-bottom: 12px; padding-bottom: 6px; border-bottom: 2px solid var(--gold); display: inline-block; }
     .assume-grid > div { display: flex; flex-direction: column; }
@@ -310,6 +334,10 @@
       .step-num { width: 28px; height: 28px; font-size: 14px; }
       h2 { font-size: 18px; }
       .row2, .row3 { grid-template-columns: 1fr; }
+      .settings-stack .card { padding: 22px 18px; margin-bottom: 18px; }
+      .scen-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 14px; }
+      .scen-grid .scen-col-name { display: none; }
+      .scen-grid .scen-name { grid-column: 1 / -1; margin-top: 10px; }
       .seg { display: flex; }
       .seg label { flex: 1; text-align: center; padding: 9px 8px; }
       .teaser-actions .spacer { display: none; }
@@ -375,7 +403,7 @@
     <div class="view" id="view-analyze" data-view="analyze">
       <div class="page-head">
         <h1 id="form-title" class="ph-mask">Analyze a deal</h1>
-        <p class="lede">Paste a broker teaser, check the facts, and run your approved financial model.</p>
+        <p class="lede">Paste a broker teaser, check the facts, and run the SearchDesk acquisition model.</p>
         <div class="edit-banner" id="edit-banner" hidden>
           <span>You're editing a saved deal. Changes are saved when you click <strong>Update deal</strong>.</span>
           <button type="button" class="btn-link" id="cancel-edit-top">Start a new deal instead</button>
@@ -388,7 +416,7 @@
           <span class="step-num" aria-hidden="true">1</span>
           <div>
             <h2>Add teaser <span class="ai-tag">AI</span></h2>
-            <p class="meta">Paste the teaser text or upload a PDF. Claude reads it and fills in step 2. Skip this to type the facts yourself.</p>
+            <p class="meta">Claude fills in step 2 for you, or skip this and type the facts yourself.</p>
           </div>
         </div>
         <div class="teaser-box" id="teaser-box">
@@ -517,13 +545,13 @@
           </div>
         </section>
 
-        <!-- STEP 3: financial model. Every number here comes from the approved Excel template, calculated on the server -->
+        <!-- STEP 3: financial model. Every number here comes from the SearchDesk Excel model template, calculated on the server -->
         <section class="card step" id="model-panel">
           <div class="step-head">
             <span class="step-num" aria-hidden="true">3</span>
             <div>
-              <h2>Run model <span class="src-badge">your approved Excel template</span></h2>
-              <p class="meta">Uses the facts above and My assumptions: <span id="as-summary" class="ph-mask"></span> <a href="#/settings" id="as-link">Edit</a></p>
+              <h2>Run model <span class="src-badge">SearchDesk model</span></h2>
+              <p class="meta">Uses the facts above and your assumptions: <span id="as-summary" class="ph-mask"></span> <a href="#/settings" id="as-link">Edit</a></p>
             </div>
           </div>
           <div class="model-actions">
@@ -582,116 +610,161 @@
     </div>
 
     <!-- ================= VIEW: MY SETTINGS ================= -->
+    <!-- One column of full-width cards: Financing, Deal costs, Operating & targets, Scenarios, Buy box.
+         The first four are the model assumptions (inputs to the SearchDesk Excel model, Assumptions sheet). -->
     <div class="view" id="view-settings" data-view="settings" hidden>
-      <div class="page-head">
-        <h1>My settings</h1>
-        <p class="lede">Set these once. They're saved in this browser and used for every deal.</p>
-        <div class="callout" id="settings-welcome" hidden>
-          <strong>Welcome to SearchDesk.</strong> Check My assumptions below (they start from your Excel template's defaults), then
-          <a href="#/analyze">analyze your first deal</a>.
-        </div>
-      </div>
-
-      <!-- MY ASSUMPTIONS: inputs for the approved financial model template (model/searchdesk-model-template.xlsx) -->
-      <section class="card" id="assumptions">
-        <div class="card-head">
-          <h2>My assumptions</h2>
-          <p class="meta">These go into your approved Excel model (Assumptions sheet) for every deal. Defaults come from the template.</p>
+      <div class="settings-stack">
+        <div class="page-head">
+          <h1>My settings</h1>
+          <p class="lede">Set these once. They're saved in this browser and used for every deal.</p>
+          <div class="callout" id="settings-welcome" hidden>
+            <strong>Welcome to SearchDesk.</strong> Check your assumptions below (they start from the SearchDesk model's defaults), then
+            <a href="#/analyze">analyze your first deal</a>.
+          </div>
         </div>
         <div class="assume-status" id="as-status" role="status"></div>
-        <div class="assume-grid">
-          <div>
-            <h3>Financing</h3>
-            <div class="field">
-              <span class="label">Senior loan is SBA 7(a)?</span>
-              <div class="seg">
-                <label><input type="radio" name="as-seniorIsSba" value="Yes" /> Yes</label>
-                <label><input type="radio" name="as-seniorIsSba" value="No" /> No</label>
-              </div>
-            </div>
-            <div class="row2">
-              <div class="field"><label for="as-seniorPct">Senior loan (% of total uses)</label><div class="unit"><input type="number" id="as-seniorPct" data-kind="pct" step="1" min="0" max="100" /><span>%</span></div></div>
-              <div class="field"><label for="as-seniorRate">Senior loan rate (annual)</label><div class="unit"><input type="number" id="as-seniorRate" data-kind="pct" step="0.25" min="0" max="30" /><span>%</span></div></div>
-            </div>
-            <div class="field"><label for="as-seniorTerm">Senior loan term</label><div class="unit"><input type="number" id="as-seniorTerm" data-kind="years" step="1" min="1" max="30" /><span>yrs</span></div></div>
-            <div class="row2">
-              <div class="field"><label for="as-sellerPct">Seller note (% of total uses)</label><div class="unit"><input type="number" id="as-sellerPct" data-kind="pct" step="1" min="0" max="100" /><span>%</span></div></div>
-              <div class="field"><label for="as-sellerRate">Seller note rate (annual)</label><div class="unit"><input type="number" id="as-sellerRate" data-kind="pct" step="0.25" min="0" max="30" /><span>%</span></div></div>
-            </div>
-            <div class="row2">
-              <div class="field"><label for="as-sellerStandby">Seller note standby (years, no payments)</label><div class="unit"><input type="number" id="as-sellerStandby" data-kind="years" step="1" min="0" max="10" /><span>yrs</span></div></div>
-              <div class="field"><label for="as-sellerAmort">Seller note amortization (years after standby)</label><div class="unit"><input type="number" id="as-sellerAmort" data-kind="years" step="1" min="1" max="30" /><span>yrs</span></div></div>
-            </div>
-            <div class="field"><label for="as-investorPct">Outside investor equity (% of total uses) <span class="hint">(other people's money, not yours; add more outside investors in Excel)</span></label><div class="unit"><input type="number" id="as-investorPct" data-kind="pct" step="1" min="0" max="100" /><span>%</span></div></div>
-            <div class="field auto-field" id="as-equity-field"><label for="as-equity">Your equity (% of total uses) <span class="hint">(auto: 100% minus senior loan, seller note, and outside investors)</span></label><div class="unit"><input type="text" id="as-equity" readonly tabindex="-1" aria-readonly="true" /><span>%</span></div></div>
-            <div class="sources-total" id="as-total" role="status"></div>
+
+        <section class="card" id="assumptions">
+          <div class="card-head">
+            <h2>Financing</h2>
+            <p class="meta">How each deal is paid for, as a share of total uses.</p>
           </div>
-          <div>
-            <h3>Deal costs</h3>
+          <div class="field">
+            <span class="label">Senior loan is SBA 7(a)?</span>
+            <div class="seg">
+              <label><input type="radio" name="as-seniorIsSba" value="Yes" /> Yes</label>
+              <label><input type="radio" name="as-seniorIsSba" value="No" /> No (conventional loan)</label>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field"><label for="as-seniorPct">Senior loan (% of total uses)</label><div class="unit"><input type="number" id="as-seniorPct" data-kind="pct" step="1" min="0" max="100" /><span>%</span></div></div>
+            <div class="field"><label for="as-seniorRate">Senior loan rate (annual)</label><div class="unit"><input type="number" id="as-seniorRate" data-kind="pct" step="0.25" min="0" max="30" /><span>%</span></div></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label for="as-seniorTerm">Senior loan term</label><div class="unit"><input type="number" id="as-seniorTerm" data-kind="years" step="1" min="1" max="30" /><span>yrs</span></div></div>
+            <div></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label for="as-sellerPct">Seller note (% of total uses)</label><div class="unit"><input type="number" id="as-sellerPct" data-kind="pct" step="1" min="0" max="100" /><span>%</span></div></div>
+            <div class="field"><label for="as-sellerRate">Seller note rate (annual)</label><div class="unit"><input type="number" id="as-sellerRate" data-kind="pct" step="0.25" min="0" max="30" /><span>%</span></div></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label for="as-sellerStandby">Seller note standby (years, no payments)</label><div class="unit"><input type="number" id="as-sellerStandby" data-kind="years" step="1" min="0" max="10" /><span>yrs</span></div></div>
+            <div class="field"><label for="as-sellerAmort">Seller note amortization (years after standby)</label><div class="unit"><input type="number" id="as-sellerAmort" data-kind="years" step="1" min="1" max="30" /><span>yrs</span></div></div>
+          </div>
+          <div class="field"><label for="as-investorPct">Outside investor equity (% of total uses) <span class="hint">(other people's money, not yours; add more outside investors in Excel)</span></label><div class="unit"><input type="number" id="as-investorPct" data-kind="pct" step="1" min="0" max="100" /><span>%</span></div></div>
+          <div class="field auto-field" id="as-equity-field"><label for="as-equity">Your equity (% of total uses) <span class="hint">(auto: 100% minus senior loan, seller note, and outside investors)</span></label><div class="unit"><input type="text" id="as-equity" readonly tabindex="-1" aria-readonly="true" /><span>%</span></div></div>
+          <div class="sources-total" id="as-total" role="status"></div>
+        </section>
+
+        <section class="card" id="deal-costs">
+          <div class="card-head">
+            <h2>Deal costs</h2>
+            <p class="meta">One-time costs added on top of the purchase price.</p>
+          </div>
+          <div class="row2">
             <div class="field"><label for="as-closingCostPct">Closing costs (% of purchase price)</label><div class="unit"><input type="number" id="as-closingCostPct" data-kind="pct" step="0.5" min="0" max="25" /><span>%</span></div></div>
-            <div class="field"><label for="as-cushionMonths">Extra cash cushion (months of operating expenses)</label><div class="unit"><input type="number" id="as-cushionMonths" data-kind="number" step="0.5" min="0" max="24" /><span>mo</span></div></div>
             <div class="field"><label for="as-sbaFeePct">SBA guarantee fee (% of senior loan, if SBA)</label><div class="unit"><input type="number" id="as-sbaFeePct" data-kind="pct" step="0.25" min="0" max="10" /><span>%</span></div></div>
           </div>
-          <div>
-            <h3>Operating &amp; targets</h3>
+          <div class="field"><label for="as-cushionMonths">Extra cash cushion (months of operating expenses)</label><div class="unit"><input type="number" id="as-cushionMonths" data-kind="number" step="0.5" min="0" max="24" /><span>mo</span></div></div>
+        </section>
+
+        <section class="card" id="operating">
+          <div class="card-head">
+            <h2>Operating &amp; targets</h2>
+            <p class="meta">Your salary, ongoing costs, and the minimum results you want from a deal.</p>
+          </div>
+          <div class="row2">
             <div class="field"><label for="as-buyerSalary">Your salary ($/yr)</label><div class="unit"><span>$</span><input type="number" id="as-buyerSalary" data-kind="money" step="5000" min="0" max="2000000" /></div></div>
             <div class="field"><label for="as-capexPct">Maintenance capex (% of revenue)</label><div class="unit"><input type="number" id="as-capexPct" data-kind="pct" step="0.5" min="0" max="50" /><span>%</span></div></div>
+          </div>
+          <div class="row2">
             <div class="field"><label for="as-taxRate">Tax rate</label><div class="unit"><input type="number" id="as-taxRate" data-kind="pct" step="1" min="0" max="60" /><span>%</span></div></div>
+            <div></div>
+          </div>
+          <div class="row2">
             <div class="field"><label for="as-targetDscr">Target DSCR (minimum you or your lender accept)</label><div class="unit"><input type="number" id="as-targetDscr" data-kind="number" step="0.05" min="0.5" max="5" /><span>x</span></div></div>
             <div class="field"><label for="as-targetIrr">Target equity return (IRR)</label><div class="unit"><input type="number" id="as-targetIrr" data-kind="pct" step="1" min="0" max="200" /><span>%</span></div></div>
           </div>
-        </div>
-        <button type="button" class="btn-link" id="as-reset">Reset assumptions to the template's defaults</button>
-      </section>
+        </section>
 
-      <!-- MY BUY BOX -->
-      <section class="card" id="buybox">
-        <div class="card-head">
-          <h2>My buy box</h2>
-          <p class="meta ph-mask" id="bb-summary"></p>
-        </div>
-        <div class="field">
-          <span class="label">Target industries <span class="hint">(must match)</span></span>
-          <div class="checks" id="bb-industries"></div>
-        </div>
-        <div class="field">
-          <label for="bb-states">Target states <span class="hint">(must match; two-letter codes, comma separated)</span></label>
-          <input type="text" id="bb-states" />
-          <div class="note" id="bb-states-note"></div>
-        </div>
-        <div class="row2">
-          <div class="field">
-            <label for="bb-sde-min">SDE minimum <span class="hint">(must match, for SDE deals)</span></label>
-            <input type="text" id="bb-sde-min" inputmode="decimal" />
+        <section class="card" id="scenarios">
+          <div class="card-head">
+            <h2>Scenarios</h2>
+            <p class="meta">How revenue and the earnings margin change each year in the four scenarios every deal is run under.</p>
+          </div>
+          <div class="scen-grid">
+            <span class="scen-col scen-col-name">Scenario</span>
+            <span class="scen-col">Revenue growth / yr</span>
+            <span class="scen-col">Margin change / yr</span>
+            <span class="scen-name" id="scen-name-0">Flat</span>
+            <div class="field"><label for="as-flatGrowth">Flat: revenue growth per year</label><div class="unit"><input type="number" id="as-flatGrowth" data-kind="pct" step="1" min="-50" max="100" /><span>%</span></div></div>
+            <div class="field"><label for="as-flatMargin">Flat: margin change, points per year</label><div class="unit"><input type="number" id="as-flatMargin" data-kind="pct" step="0.5" min="-10" max="10" /><span>pts</span></div></div>
+            <span class="scen-name" id="scen-name-1">Base</span>
+            <div class="field"><label for="as-baseGrowth">Base: revenue growth per year</label><div class="unit"><input type="number" id="as-baseGrowth" data-kind="pct" step="1" min="-50" max="100" /><span>%</span></div></div>
+            <div class="field"><label for="as-baseMargin">Base: margin change, points per year</label><div class="unit"><input type="number" id="as-baseMargin" data-kind="pct" step="0.5" min="-10" max="10" /><span>pts</span></div></div>
+            <span class="scen-name" id="scen-name-2">Upside</span>
+            <div class="field"><label for="as-upsideGrowth">Upside: revenue growth per year</label><div class="unit"><input type="number" id="as-upsideGrowth" data-kind="pct" step="1" min="-50" max="100" /><span>%</span></div></div>
+            <div class="field"><label for="as-upsideMargin">Upside: margin change, points per year</label><div class="unit"><input type="number" id="as-upsideMargin" data-kind="pct" step="0.5" min="-10" max="10" /><span>pts</span></div></div>
+            <span class="scen-name" id="scen-name-3">Cost improvement</span>
+            <div class="field"><label for="as-costGrowth">Cost improvement: revenue growth per year</label><div class="unit"><input type="number" id="as-costGrowth" data-kind="pct" step="1" min="-50" max="100" /><span>%</span></div></div>
+            <div class="field"><label for="as-costMargin">Cost improvement: margin change, points per year</label><div class="unit"><input type="number" id="as-costMargin" data-kind="pct" step="0.5" min="-10" max="10" /><span>pts</span></div></div>
+          </div>
+        </section>
+        <p class="settings-reset"><button type="button" class="btn-link" id="as-reset">Reset financing, costs, targets, and scenarios to SearchDesk defaults</button></p>
+
+        <!-- BUY BOX -->
+        <section class="card" id="buybox">
+          <div class="card-head">
+            <h2>Buy box</h2>
+            <p class="meta">The deals you're looking for. Step 2 checks each deal against it.</p>
+            <p class="meta ph-mask" id="bb-summary"></p>
           </div>
           <div class="field">
-            <label for="bb-sde-max">SDE maximum</label>
-            <input type="text" id="bb-sde-max" inputmode="decimal" />
-          </div>
-        </div>
-        <div class="row2">
-          <div class="field">
-            <label for="bb-ebitda-min">EBITDA minimum <span class="hint">(must match, for EBITDA deals)</span></label>
-            <input type="text" id="bb-ebitda-min" inputmode="decimal" />
+            <span class="label">Target industries <span class="hint">(must match)</span></span>
+            <div class="checks" id="bb-industries"></div>
           </div>
           <div class="field">
-            <label for="bb-ebitda-max">EBITDA maximum</label>
-            <input type="text" id="bb-ebitda-max" inputmode="decimal" />
+            <label for="bb-states">Target states <span class="hint">(must match; two-letter codes, comma separated)</span></label>
+            <input type="text" id="bb-states" />
+            <div class="note" id="bb-states-note"></div>
           </div>
-        </div>
-        <div class="field">
-          <span class="label">Seller situation <span class="hint">(preference)</span></span>
-          <div class="checks"><label><input type="checkbox" id="bb-retiring" /> Prefer a retiring owner</label></div>
-        </div>
-        <div class="field">
-          <span class="label">Growth you're looking for <span class="hint">(preference)</span></span>
-          <div class="checks" id="bb-growth"></div>
-        </div>
-        <button type="button" class="btn-link" id="bb-reset">Reset buy box to defaults</button>
-      </section>
+          <div class="row2">
+            <div class="field">
+              <label for="bb-sde-min">SDE minimum <span class="hint">(must match, for SDE deals)</span></label>
+              <input type="text" id="bb-sde-min" inputmode="decimal" />
+            </div>
+            <div class="field">
+              <label for="bb-sde-max">SDE maximum</label>
+              <input type="text" id="bb-sde-max" inputmode="decimal" />
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="bb-ebitda-min">EBITDA minimum <span class="hint">(must match, for EBITDA deals)</span></label>
+              <input type="text" id="bb-ebitda-min" inputmode="decimal" />
+            </div>
+            <div class="field">
+              <label for="bb-ebitda-max">EBITDA maximum</label>
+              <input type="text" id="bb-ebitda-max" inputmode="decimal" />
+            </div>
+          </div>
+          <div class="field">
+            <span class="label">Seller situation <span class="hint">(preference)</span></span>
+            <div class="checks"><label><input type="checkbox" id="bb-retiring" /> Prefer a retiring owner</label></div>
+          </div>
+          <div class="field">
+            <span class="label">Growth you're looking for <span class="hint">(preference)</span></span>
+            <div class="checks" id="bb-growth"></div>
+          </div>
+          <button type="button" class="btn-link" id="bb-reset">Reset buy box to defaults</button>
+        </section>
+      </div>
     </div>
 
     <p class="footnote">Data is saved in this browser only. All numbers are rough estimates for screening, not financial or investment advice.</p>
+    <!-- Shared help bubble for every ⓘ button -->
+    <div id="info-pop" class="info-pop" role="tooltip" hidden></div>
   </main>
 
   <script>
@@ -717,12 +790,14 @@
       growth: ["Flat", "Slow growth"] // "slow / steady"
     };
 
-    // "My assumptions" for the approved financial model template. Values use the template's own units
+    // The user's assumptions for the SearchDesk financial model template. Values use the template's own units
     // (percentages as fractions: 0.8 = 80%). There are no defaults in this file: they come from the
     // template via GET /api/model/defaults.
     const ASSUMPTION_KEYS = ["seniorIsSba", "seniorPct", "seniorRate", "seniorTerm", "sellerPct", "sellerRate",
       "sellerStandby", "sellerAmort", "investorPct", "closingCostPct", "cushionMonths", "sbaFeePct",
-      "buyerSalary", "capexPct", "taxRate", "targetDscr", "targetIrr"];
+      "buyerSalary", "capexPct", "taxRate", "targetDscr", "targetIrr",
+      // Scenarios (Assumptions B43:C46): revenue growth per year and margin change (0.01 = +1 point a year)
+      "flatGrowth", "flatMargin", "baseGrowth", "baseMargin", "upsideGrowth", "upsideMargin", "costGrowth", "costMargin"];
 
     const DEAL_KEY = "searchdesk.deals.v1";
     const BB_KEY = "searchdesk.buybox.v1";
@@ -771,7 +846,7 @@
     function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
     // ================= Screening logic (no page code here) =================
-    // Only the buy box check lives here. All financial numbers come from the approved Excel template
+    // Only the buy box check lives here. All financial numbers come from the SearchDesk Excel model template
     // (calculated on the server by POST /api/model); there is no financial math in this page.
 
     // Earnings type and amount. Deals saved before EBITDA support only have `sde`.
@@ -1022,7 +1097,8 @@
       updateModelPanel();
     }
 
-    // Load saved assumptions, or the template's defaults from the server the first time.
+    // Load saved assumptions, or the model's defaults from the server the first time. Settings saved before a
+    // new assumption existed (e.g. the scenarios) keep their values and get the default for the new ones.
     async function loadAssumptions(forceDefaults) {
       const saved = forceDefaults ? null : load(MODEL_ASSUME_KEY, null);
       if (saved && ASSUMPTION_KEYS.every(k => saved[k] != null)) {
@@ -1032,13 +1108,16 @@
           const res = await fetch("/api/model/defaults");
           const data = await res.json();
           if (!res.ok || !data.assumptions) throw new Error("bad response");
-          assumptions = data.assumptions;
+          const kept = {};
+          if (saved) ASSUMPTION_KEYS.forEach(k => { if (saved[k] != null) kept[k] = saved[k]; });
+          assumptions = Object.assign({}, data.assumptions, kept);
           store(MODEL_ASSUME_KEY, assumptions);
+          (data.scenarioNames || []).forEach((name, i) => { if (name && $("scen-name-" + i)) $("scen-name-" + i).textContent = name; });
           $("as-status").textContent = "";
         } catch (e) {
           $("as-status").textContent = location.protocol === "file:"
-            ? "My assumptions and the financial model need the SearchDesk server. Run npm start, then open http://localhost:3000."
-            : "Couldn't load the template's default assumptions from the server. Reload the page to try again.";
+            ? "Your assumptions and the financial model need the SearchDesk server. Run npm start, then open http://localhost:3000."
+            : "Couldn't load the default assumptions from the server. Reload the page to try again.";
           $("as-status").className = "assume-status error";
         }
       }
@@ -1046,7 +1125,7 @@
       updateModelPanel();
     }
 
-    // ----- Financial model panel: all numbers come from the approved Excel template (POST /api/model) -----
+    // ----- Financial model panel: all numbers come from the SearchDesk Excel model template (POST /api/model) -----
     // The deal inputs the template takes (Assumptions sheet B5–B10, B18).
     function modelDealInputs() {
       const d = readForm();
@@ -1063,11 +1142,11 @@
     // What still has to be filled in before the model can run (empty list = ready).
     function modelMissing(deal) {
       const missing = [];
-      if (!assumptions) missing.push("My assumptions (start the server)");
+      if (!assumptions) missing.push("your assumptions (start the server)");
       if (!(deal.revenue > 0)) missing.push("revenue");
       if (deal.earnings == null) missing.push(deal.earningsType);
       if (!(deal.askingPrice > 0)) missing.push("asking price");
-      if (assumptions && buyerEquityPct() < -1e-9) missing.push("financing that adds up to 100% or less (see My assumptions)");
+      if (assumptions && buyerEquityPct() < -1e-9) missing.push("financing that adds up to 100% or less (see My settings)");
       return missing;
     }
     const modelKey = deal => JSON.stringify([deal, assumptions]);
@@ -1107,12 +1186,13 @@
       const kpi = (ok, label, value, sub) =>
         `<div class="kpi ${ok == null ? "" : ok ? "ok" : "bad"}"><span class="kpi-label">${label}</span><span class="kpi-value">${value}</span><span class="kpi-sub">${sub}</span></div>`;
       const fields = [
-        ["Lowest DSCR (yrs 1–5)", s => sig(dscrOk(s), mult(s.lowestDscr))],
-        [`Max price at ${r.targetDscr}x DSCR`, s => sig(priceOk(s), usd(s.maxPrice))],
-        ["Price check", s => escapeHtml(s.priceCheck)],
-        ["5-year IRR", s => sig(irrOk(s), pct(s.irr))],
-        ["MOIC", s => mult(s.moic)],
+        ["Lowest DSCR (yrs 1–5)" + info(HELP.lowestDscr, "Lowest DSCR"), s => sig(dscrOk(s), mult(s.lowestDscr))],
+        [`Max price at ${r.targetDscr}x DSCR` + info(HELP.maxPrice, "Max price at target DSCR"), s => sig(priceOk(s), usd(s.maxPrice))],
+        ["Price check" + info(HELP.priceCheck, "Price check"), s => escapeHtml(s.priceCheck)],
+        ["5-year IRR" + info(HELP.irr, "5-year IRR"), s => sig(irrOk(s), pct(s.irr))],
+        ["MOIC" + info(HELP.moic, "MOIC"), s => mult(s.moic)],
       ];
+      const scenHead = s => `${escapeHtml(s.name)}${info(scenarioLong(s), s.name)}<span class="scen-sub">${escapeHtml(scenarioShort(s))}</span>`;
       $("m-results").innerHTML = `
         <div class="kpis">
           ${kpi(null, "Asking price", ctx.asking != null ? money(ctx.asking) : "n/a",
@@ -1122,22 +1202,84 @@
           ${kpi(irrOk(base), "5-year IRR · Base case", pct(base.irr), `Target ${pct(ctx.targetIrr)}`)}
         </div>
         <dl class="fin">
-          <dt>Total uses (everything the deal costs)</dt><dd>${money(r.totalUses)}</dd>
-          <dt>Your equity (cash you bring)</dt><dd>${money(r.buyerEquity)}</dd>
+          <dt>Total uses (everything the deal costs)${info(HELP.totalUses, "Total uses")}</dt><dd>${money(r.totalUses)}</dd>
+          <dt>Your equity (cash you bring)${info(HELP.equity, "Your equity")}</dt><dd>${money(r.buyerEquity)}</dd>
           <dt>Purchase price used</dt><dd>${money(r.purchasePrice)}</dd>
         </dl>
         <h3 class="results-title">All scenarios <span class="meta">Targets: ${r.targetDscr}x DSCR · ${pct(ctx.targetIrr)} IRR</span></h3>
         <div class="table-wrap"><table class="model">
-          <thead><tr><th>Scenario</th>${cols.map(s => `<th>${escapeHtml(s.name)}</th>`).join("")}</tr></thead>
+          <thead><tr><th>Scenario</th>${cols.map(s => `<th>${scenHead(s)}</th>`).join("")}</tr></thead>
           <tbody>${fields.map(([label, fn]) => `<tr><th scope="row">${label}</th>${cols.map(s => `<td>${fn(s)}</td>`).join("")}</tr>`).join("")}</tbody>
         </table></div>
         <div class="scen-cards">${cols.map(s => `
-          <div class="scen-card"><h4>${escapeHtml(s.name)}</h4>
+          <div class="scen-card"><h4>${escapeHtml(s.name)}${info(scenarioLong(s), s.name)}</h4><p class="scen-sub">${escapeHtml(scenarioShort(s))}</p>
             <dl>${fields.map(([label, fn]) => `<dt>${label}</dt><dd>${fn(s)}</dd>`).join("")}</dl>
           </div>`).join("")}
         </div>
-        <p class="disclaimer">Calculated by your approved Excel template (v1.0) with My assumptions. Rough estimates for screening only, not financial or lending advice. Download the Excel model for the full schedules.</p>`;
+        <p class="disclaimer">Calculated by the SearchDesk acquisition model (v1.1) using your assumptions. Rough estimates for screening only, not financial or lending advice. Download the Excel model for the full schedules.</p>`;
     }
+
+    // ----- Help bubbles (ⓘ) and scenario descriptions -----
+    const HELP = {
+      maxPrice: "The highest purchase price where the business's cash flow still covers its loan payments by at least your target DSCR in every year 1-5 of this scenario, using your financing mix.",
+      lowestDscr: "Debt service coverage ratio: cash flow available for loan payments divided by total loan payments. This is the lowest year in years 1-5. Lenders often want 1.25x-1.40x or more.",
+      priceCheck: "Supported if the price you're modeling is at or below the max price for this scenario.",
+      irr: "Annual return on all equity (yours plus outside investors), assuming yearly cash distributions and a sale in year 5 at your exit multiple. Heavy loan financing can make this look very high.",
+      moic: "Multiple on invested capital: total cash returned to equity holders divided by the cash they put in.",
+      totalUses: "Everything the deal costs: purchase price, closing costs, cash cushion, and SBA fee.",
+      equity: "The cash you bring: whatever the loans and outside investors don't cover.",
+    };
+    function info(text, topic) {
+      return `<button type="button" class="info" data-help="${escapeHtml(text)}" aria-label="About ${escapeHtml(topic)}" aria-expanded="false">ⓘ</button>`;
+    }
+    // Describes a scenario from the growth and margin change the model reported for it (formatting only).
+    const asPoints = x => Number((Math.abs(x) * 100).toFixed(2));
+    function scenarioShort(s) {
+      const g = s.revenueGrowth, m = s.marginChange;
+      const rev = g == null ? "revenue n/a" : g === 0 ? "revenue flat" : `revenue ${g > 0 ? "+" : "−"}${asPoints(g)}%/yr`;
+      const mar = m == null ? "margin n/a" : m === 0 ? "margin flat" : `margin ${m > 0 ? "+" : "−"}${asPoints(m)} pt${asPoints(m) === 1 ? "" : "s"}/yr`;
+      return rev.charAt(0).toUpperCase() + rev.slice(1) + ", " + mar;
+    }
+    function scenarioLong(s) {
+      const g = s.revenueGrowth, m = s.marginChange;
+      const rev = g == null ? "revenue growth isn't available" : g === 0 ? "revenue stays flat" : `revenue ${g > 0 ? "grows" : "falls"} ${asPoints(g)}% a year`;
+      const pts = m == null ? "" : `${asPoints(m)} point${asPoints(m) === 1 ? "" : "s"}`;
+      const mar = m == null ? "the margin change isn't available" : m === 0 ? "the earnings margin stays the same" : `the earnings margin ${m > 0 ? "improves" : "falls"} ${pts} a year`;
+      return `${s.name}: ${rev} and ${mar}, for years 1-5. Change it in My settings → Scenarios.`;
+    }
+
+    // One shared popover. Opens on click or tap, closes on a second tap, a tap elsewhere, Escape, scroll, or resize.
+    let openInfo = null;
+    function closeInfo() {
+      if (!openInfo) return;
+      openInfo.setAttribute("aria-expanded", "false");
+      openInfo.removeAttribute("aria-describedby");
+      $("info-pop").hidden = true;
+      openInfo = null;
+    }
+    function toggleInfo(btn) {
+      if (openInfo === btn) return closeInfo();
+      closeInfo();
+      const pop = $("info-pop");
+      pop.textContent = btn.dataset.help;
+      pop.hidden = false;
+      const b = btn.getBoundingClientRect(), p = pop.getBoundingClientRect(), gap = 8, edge = 16;
+      const left = Math.min(Math.max(edge, b.left + b.width / 2 - p.width / 2), window.innerWidth - p.width - edge);
+      const below = b.bottom + gap + p.height <= window.innerHeight - edge;
+      pop.style.left = left + "px";
+      pop.style.top = (below ? b.bottom + gap : Math.max(edge, b.top - gap - p.height)) + "px";
+      btn.setAttribute("aria-expanded", "true");
+      btn.setAttribute("aria-describedby", "info-pop");
+      openInfo = btn;
+    }
+    document.addEventListener("click", e => {
+      const btn = e.target.closest(".info");
+      if (btn) { e.preventDefault(); toggleInfo(btn); }
+      else if (!e.target.closest("#info-pop")) closeInfo();
+    });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && openInfo) { const b = openInfo; closeInfo(); b.focus(); } });
+    window.addEventListener("scroll", closeInfo, { passive: true, capture: true });
+    window.addEventListener("resize", closeInfo);
 
     async function runModel() {
       const deal = modelDealInputs();
@@ -1395,11 +1537,6 @@
       if (field) field.classList.add("ai-filled");
     }
 
-    function formatUsd(usd) {
-      if (usd >= 0.01) return "$" + usd.toFixed(2);
-      return "$" + usd.toFixed(5) + " (less than 1¢)";
-    }
-
     function onPdfChosen() {
       const file = $("t-pdf").files[0];
       teaserPdf = null;
@@ -1452,9 +1589,7 @@
         btn.textContent = "Read teaser";
       }
 
-      const costLine = data && data.cost
-        ? `<span class="cost">${escapeHtml(data.model || "Claude")} · ${data.cost.inputTokens.toLocaleString()} input + ${data.cost.outputTokens.toLocaleString()} output tokens · est. cost ${formatUsd(data.cost.usd)}</span>`
-        : "";
+      // Token use and cost are logged in the server console only, not shown here.
       // Analytics: only the outcome, a count, and the AI cost (never teaser text or deal numbers)
       const teaserEvent = (success, errorCode, fieldsFilled) => track("teaser_read", {
         success, source, error_code: errorCode || null, fields_filled: fieldsFilled,
@@ -1470,14 +1605,15 @@
       if (!res.ok || !data.fields) {
         const msg = data.error && data.error.message ? data.error.message : "Something went wrong reading the teaser. Try again.";
         teaserEvent(false, data.error && data.error.code ? String(data.error.code) : "unknown", 0);
-        return setTeaserStatus(escapeHtml(msg) + costLine, "error");
+        return setTeaserStatus(escapeHtml(msg), "error");
       }
       applyExtracted(data.fields, text);
       const filled = document.querySelectorAll(".field.ai-filled").length;
       teaserEvent(true, null, filled);
       setTeaserStatus(
         `<strong>Filled ${filled} field${filled === 1 ? "" : "s"}</strong> (marked <span class="ai-tag">AI</span>). ` +
-        `Anything the teaser didn't state is left blank. Check each field, then save.` + costLine, "ok");
+        `Anything the teaser didn't state is left blank.` +
+        (data.fields.flags && data.fields.flags.length ? " Read <strong>Check before running the model</strong> in step 2." : " Check each field in step 2."), "ok");
     }
 
     // Review flags: listed in the "Check before running the model" box, and repeated under the field they affect.
@@ -1486,29 +1622,48 @@
       growth: ["f-growth", "Growth"], reason_for_sale: ["f-reason", "Reason for sale"],
       business_name: ["f-name", "Business name"], state: ["f-state", "State"],
     };
+    // Full flag text appears only in the box; each affected field gets a small ⚑ that jumps to its flag.
     function clearFlags() {
       $("flags-box").hidden = true;
       $("flags-list").innerHTML = "";
-      document.querySelectorAll(".field-flag").forEach(el => el.remove());
+      document.querySelectorAll(".flag-mark").forEach(el => el.remove());
+      document.querySelectorAll(".field.has-flag").forEach(el => el.classList.remove("has-flag"));
     }
     function showFlags(flags) {
       clearFlags();
       if (!flags.length) return;
-      $("flags-list").innerHTML = flags.map(fl => {
+      $("flags-list").innerHTML = flags.map((fl, i) => {
         const target = FLAG_TARGETS[fl.field];
-        return `<li>${target ? `<span class="flag-field">${target[1]}:</span> ` : ""}${escapeHtml(fl.note)}</li>`;
+        return `<li id="flag-${i}" tabindex="-1">${target ? `<span class="flag-field">${target[1]}:</span> ` : ""}${escapeHtml(fl.note)}</li>`;
       }).join("");
       $("flags-box").hidden = false;
-      for (const fl of flags) {
+      flags.forEach((fl, i) => {
         const target = FLAG_TARGETS[fl.field];
         const field = target && $(target[0]).closest(".field");
-        if (!field) continue;
-        const p = document.createElement("p");
-        p.className = "field-flag ph-mask";
-        p.textContent = fl.note;
-        field.appendChild(p);
-      }
+        if (!field || field.querySelector(".flag-mark")) return; // one marker per field, pointing at its first flag
+        const count = flags.filter(f => f.field === fl.field).length;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "flag-mark";
+        btn.dataset.flag = "flag-" + i;
+        btn.textContent = "⚑";
+        btn.setAttribute("aria-label", `${target[1]} has ${count === 1 ? "a flag" : count + " flags"}: show in Check before running the model`);
+        field.classList.add("has-flag");
+        field.appendChild(btn);
+      });
     }
+    function jumpToFlag(id) {
+      const li = $(id);
+      if (!li) return;
+      li.scrollIntoView({ behavior: "smooth", block: "center" });
+      li.focus({ preventScroll: true });
+      li.classList.add("flash");
+      setTimeout(() => li.classList.remove("flash"), 1400);
+    }
+    document.addEventListener("click", e => {
+      const mark = e.target.closest(".flag-mark");
+      if (mark) { e.preventDefault(); jumpToFlag(mark.dataset.flag); }
+    });
 
     // Put Claude's fields into the form. Only fields it found are changed and highlighted.
     function applyExtracted(f, pastedText) {
@@ -1649,9 +1804,11 @@
       // "+ Analyze a new deal" on the Pipeline view: leave edit mode (a half-typed new deal is kept)
       $("new-deal").addEventListener("click", () => { if (editingId) resetForm(); goTo("analyze"); });
 
-      // My assumptions: shared by every deal, saved in this browser
-      $("assumptions").addEventListener("input", onAssumptionsChange);
-      $("assumptions").addEventListener("change", onAssumptionsChange);
+      // Your assumptions (Financing, Deal costs, Operating & targets, Scenarios cards): shared by every deal, saved in this browser
+      ["assumptions", "deal-costs", "operating", "scenarios"].forEach(id => {
+        $(id).addEventListener("input", onAssumptionsChange);
+        $(id).addEventListener("change", onAssumptionsChange);
+      });
       $("as-reset").addEventListener("click", () => {
         try { localStorage.removeItem(MODEL_ASSUME_KEY); } catch (e) { /* storage unavailable */ }
         loadAssumptions(true);

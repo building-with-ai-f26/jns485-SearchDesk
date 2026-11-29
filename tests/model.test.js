@@ -196,5 +196,43 @@ test("POST /api/model and GET /api/model/defaults work through the server", asyn
 
 test("the template file itself was not modified", () => {
   assert.equal(sha256(fs.readFileSync(TEMPLATE_PATH)), TEMPLATE_HASH_BEFORE);
-  assert.equal(TEMPLATE_HASH_BEFORE, "0d7f4c1916bedbdf15b64b776f8f2e9074eadf33b9a585fc1cc054ed05b886b6");
+  // Template v1.1 (approved by the builder; labels only changed from v1.0, formulas and results identical).
+  assert.equal(TEMPLATE_HASH_BEFORE, "2857587d5d6bedd67e4ba23ebb0b2fc78016312f0b52149d0af4e0664eba9235");
+});
+
+test("scenario defaults come from the template (Assumptions B43:C46)", () => {
+  const A = defaults.assumptions;
+  assert.deepEqual(defaults.scenarioNames, ["Flat", "Base", "Upside", "Cost improvement"]);
+  assert.deepEqual(
+    [A.flatGrowth, A.flatMargin, A.baseGrowth, A.baseMargin, A.upsideGrowth, A.upsideMargin, A.costGrowth, A.costMargin],
+    [0, 0, 0.05, 0, 0.15, 0, 0, 0.01]);
+  // Each scenario's results report the growth and margin change the template used (Scenario Summary rows 12-13).
+  const r = calculate(validateInputs(SAMPLE_DEAL, A));
+  assert.deepEqual(r.scenarios.map((s) => [s.revenueGrowth, s.marginChange]), [[0, 0], [0.05, 0], [0.15, 0], [0, 0.01]]);
+});
+
+test("changing a scenario (Base growth 0%) changes its results and is written into the file", () => {
+  const A = { ...defaults.assumptions, baseGrowth: 0 };
+  const cells = validateInputs(SAMPLE_DEAL, A);
+  assert.equal(cells.B44, 0);
+  const r = calculate(cells);
+  const [flat, base] = r.scenarios;
+  assert.equal(base.revenueGrowth, 0);
+  // With the same inputs as Flat, the template gives Base the same results as Flat.
+  within(base.lowestDscr, flat.lowestDscr, 1e-9, "Base DSCR equals Flat");
+  within(base.irr, flat.irr, 1e-9, "Base IRR equals Flat");
+  const sheet2 = strFromU8(unzipSync(fillTemplate(cells))["xl/worksheets/sheet2.xml"]);
+  assert.match(sheet2, /<c r="B44" s="60" t="n"><v>0<\/v><\/c>/, "B44 should hold 0");
+  assert.match(sheet2, /<c r="C46" s="61" t="n"><v>0\.01<\/v><\/c>/, "C46 keeps the default");
+});
+
+test("scenario inputs are validated", () => {
+  const A = defaults.assumptions;
+  const bad = [
+    [{ ...A, baseGrowth: 2 }, /Base scenario revenue growth must be between -50% and 100%/],
+    [{ ...A, costMargin: 0.5 }, /Cost improvement scenario margin change must be between -10% and 10%/],
+    [{ ...A, upsideGrowth: "15%" }, /must be a number/],
+    [{ ...A, flatMargin: null }, /Flat scenario margin change is required/],
+  ];
+  for (const [a, msg] of bad) assert.throws(() => validateInputs(SAMPLE_DEAL, a), (e) => e instanceof ModelInputError && msg.test(e.message), String(msg));
 });

@@ -17,7 +17,7 @@
 | `tests/` | Automated tests (`npm test`): the template's sample deal must match its own results, every formula must match Excel's saved results, the filled file must keep every formula and format. |
 | `docs/` | Public Product Page and living PRD (`docs/index.html`), published with GitHub Pages; screenshots in `docs/images/`. |
 | `test-data/` | Fictional sample teasers (text and PDF) and the fields each should produce (`test-data/README.md`). |
-| `model/` | The approved financial model template (`model/searchdesk-model-template.xlsx`, v1.0). Read-only: ask before changing it (see "Ask me first"). |
+| `model/` | The approved financial model template (`model/searchdesk-model-template.xlsx`, v1.1). Read-only: ask before changing it (see "Ask me first"). |
 | `package.json` | `npm start` and `npm test` scripts and the three dependencies. |
 | `.env.example` | Template for `.env`: placeholder names only, safe to commit. `.env` itself is git-ignored. |
 
@@ -29,9 +29,9 @@
 - **Run deterministic tests:** `npm test` (no API key needed, costs nothing). Checks the financial model against the template's sample deal (total uses ≈ $2,989,242; Flat/Base/Upside/Cost improvement lowest DSCR 1.06/1.17/1.28/1.16x; IRR 43.2/66.4/104.6/62.0%), all 877 formulas, the filled file, input validation, and the /api/model rate limit. Also check manually: add, edit, and delete a deal, then reopen the page to confirm it was saved.
 
 ### Financial model rules
-- `model/searchdesk-model-template.xlsx` (v1.0, approved by the builder) is the **only source of financial math**. Never re-implement its calculations in JavaScript; if the formula engine can't evaluate a formula, report it.
+- `model/searchdesk-model-template.xlsx` (v1.1, approved by the builder; v1.1 changed labels only, formulas and results are identical to v1.0) is the **only source of financial math**. Never re-implement its calculations in JavaScript; if the formula engine can't evaluate a formula, report it.
 - The AI only extracts teaser facts; the user sets My assumptions.
-- SearchDesk writes only these cells on the Assumptions sheet: deal inputs B5 business name, B6 earnings type, B7 revenue, B8 earnings, B9 asking price, B10 offer price, B18 subtract salary from EBITDA; assumptions B17, B22–B24, B27–B34, B38–B40, B64 (Investor 1), B76. All formulas, formats, dropdowns, and conditional formatting are preserved, and the file is set to fully recalculate in Excel.
+- SearchDesk writes only these cells on the Assumptions sheet: deal inputs B5 business name, B6 earnings type, B7 revenue, B8 earnings, B9 asking price, B10 offer price, B18 subtract salary from EBITDA; assumptions B17, B22–B24, B27–B34, B38–B40, B64 (Investor 1), B76, and the scenarios B43:C46 (revenue growth / yr and margin change in points / yr for Flat, Base, Upside, Cost improvement). All formulas, formats, dropdowns, and conditional formatting are preserved, and the file is set to fully recalculate in Excel.
 - **Run extraction evals:** start the server, then `node eval/run-eval.js <label>` (e.g. `after`). It makes 10 real Claude calls (about half a cent, and exactly the 10-per-15-minute teaser limit), scores them on the 4 rules in `eval/RUBRIC.md`, and saves `eval/results-<label>.md` with a before-vs-after table. `/api/extract` also returns `flags` (review notes, each tied to a field), shown in the app's "Check before running the model" box.
 
 ## 2a. Analytics (PostHog, US cloud)
@@ -74,6 +74,7 @@ Get explicit approval from the human builder before:
 - Deploying (pushing to `main` deploys to Render automatically, so a push counts as a deploy).
 
 ### Rules from real mistakes
+- **App text speaks to any user. Never reference Jordan or 'your approved template' in the app.** (Build 4 user feedback.) "Your assumptions," "your equity," and "your buy box" are fine. The Product Page (`docs/index.html`) is about the builder and is exempt.
 - **Do not claim a live AI test passed when only mocked tests have run.** (Happened in Build 2.) Say which tests used a mock and which made a real call to Claude.
 - **The server reads `.env` only at startup; restart it after changing keys.** (Happened in Build 2.) On Render, changing an environment variable redeploys the service.
 - **If any step of a command fails, stop and tell me. Never continue into paid API calls (like the eval) without my approval.** (Happened in Build 4: a failed patch let the eval run 10 unapproved Claude calls.)

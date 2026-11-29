@@ -60,6 +60,9 @@ const FALSE_FLAGS = [
     test: (note, text, exp) => typeof exp.fields.asking_price === "number" && FLAGS.missing_price.every((re) => re.test(note)) },
 ];
 const MAX_FILLER = 1;
+// Rule 4 (d): no speculation. A flag states only teaser facts; guessing words like these fail it.
+const SPECULATION = String.raw`\b(likely|unlikely|probably|presumably|perhaps|possibly|suggests?|suggesting|appears? to|seems?|typically|usually|often|commonly|may (be|have|indicate|reflect|mean)|might|could (be|indicate|mean|reflect)|after (an |the )?NDA|under (an )?NDA)\b`;
+const SPECULATION_RE = new RegExp(SPECULATION, "i");
 
 // Sort each flag Claude wrote: "false" (factually wrong), "expected" (one the teaser calls for), or "filler".
 function classifyFlag(note, text, expected) {
@@ -99,14 +102,15 @@ function score(expected, got, text) {
   }
   // 4. Flags what matters, and only what matters.
   // (a) every expected flag appears in the flags field or the summary;
-  // (b) no false flags; (c) at most MAX_FILLER filler flags. (b) and (c) look at the flags field only.
+  // (b) no false flags; (c) at most MAX_FILLER filler flags; (d) no speculation. (b)-(d) look at the flags field only.
   const flags = Array.isArray(f.flags) ? f.flags : [];
   const flagText = [...flags.map((fl) => fl.note), f.summary].join("\n");
   for (const flag of expected.flags) {
     if (!FLAGS[flag].every((re) => re.test(flagText))) notes.Flags.push(`missing flag: ${flag}`);
   }
-  const sorted = flags.map((fl) => ({ ...fl, ...classifyFlag(fl.note, text, expected) }));
+  const sorted = flags.map((fl) => ({ ...fl, ...classifyFlag(fl.note, text, expected), speculation: (SPECULATION_RE.exec(fl.note) || [])[0] || null }));
   for (const fl of sorted.filter((x) => x.kind === "false")) notes.Flags.push(`false flag (${fl.why}): "${fl.note}"`);
+  for (const fl of sorted.filter((x) => x.speculation)) notes.Flags.push(`speculation ("${fl.speculation}"): "${fl.note}"`);
   const filler = sorted.filter((x) => x.kind === "filler");
   if (filler.length > MAX_FILLER) notes.Flags.push(`${filler.length} filler flags (max ${MAX_FILLER}): ${filler.map((x) => `"${x.note}"`).join("; ")}`);
   return { notes, sorted };
@@ -161,7 +165,7 @@ function flagListing(rows) {
     "## Every flag Claude wrote", "",
     ...rows.flatMap((r, i) => [
       `**${i + 1}. ${r.t.file}** (expected: ${r.t.flags.length ? r.t.flags.join(", ") : "none"})`,
-      ...(r.sorted.length ? r.sorted.map((fl) => `- ${icon[fl.kind]} [${fl.field}] ${fl.note}${fl.kind === "filler" ? "" : ` *(${fl.why})*`}`) : ["- (no flags)"]),
+      ...(r.sorted.length ? r.sorted.map((fl) => `- ${icon[fl.kind]} [${fl.field}] ${fl.note}${fl.kind === "filler" ? "" : ` *(${fl.why})*`}${fl.speculation ? ` · ❌ speculation ("${fl.speculation}")` : ""}`) : ["- (no flags)"]),
       "",
     ]),
   ];

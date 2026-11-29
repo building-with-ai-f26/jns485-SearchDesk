@@ -49,7 +49,15 @@ export const ASSUMPTION_FIELDS = [
   { key: "taxRate", cell: "B39", kind: "pct", min: 0, max: 0.6, label: "Tax rate" },
   { key: "targetDscr", cell: "B40", kind: "number", min: 0.5, max: 5, label: "Target DSCR" },
   { key: "targetIrr", cell: "B76", kind: "pct", min: 0, max: 2, label: "Target IRR" },
+  // Scenarios (Assumptions rows 43-46; names in A43:A46): revenue growth per year, and earnings margin
+  // change in points per year (0.01 = +1 point a year).
+  ...[["flat", 43, "Flat"], ["base", 44, "Base"], ["upside", 45, "Upside"], ["cost", 46, "Cost improvement"]].flatMap(([key, row, name]) => [
+    { key: `${key}Growth`, cell: `B${row}`, kind: "pct", min: -0.5, max: 1, label: `${name} scenario revenue growth` },
+    { key: `${key}Margin`, cell: `C${row}`, kind: "pct", min: -0.1, max: 0.1, label: `${name} scenario margin change` },
+  ]),
 ];
+// The scenario names, as labeled in the template (Assumptions A43:A46).
+const SCENARIO_NAME_CELLS = ["A43", "A44", "A45", "A46"];
 
 // ----- Where the headline numbers live (Scenario Summary sheet) -----
 const SCENARIO_COLUMNS = ["B", "C", "D", "E"];
@@ -57,6 +65,8 @@ const OUTPUTS = {
   totalUses: "B7",
   buyerEquity: "B8",
   scenarioName: 11,
+  revenueGrowth: 12,
+  marginChange: 13,
   lowestDscr: 17,
   maxPrice: 19,
   priceCheck: 22,
@@ -124,6 +134,7 @@ export function getTemplateDefaults() {
   const out = { assumptions: {}, deal: {} };
   for (const f of ASSUMPTION_FIELDS) out.assumptions[f.key] = templateValue(f);
   for (const f of DEAL_FIELDS) out.deal[f.key] = templateValue(f);
+  out.scenarioNames = SCENARIO_NAME_CELLS.map((ref) => String(inputCell(ref)?.value ?? ""));
   return out;
 }
 
@@ -213,6 +224,8 @@ export function calculate(cells) {
     const num = (ref) => { const v = readCell(hf, S, ref); return typeof v === "number" ? v : null; }; // "n/a" -> null
     const scenarios = SCENARIO_COLUMNS.map((col) => ({
       name: String(readCell(hf, S, col + OUTPUTS.scenarioName)),
+      revenueGrowth: num(col + OUTPUTS.revenueGrowth),
+      marginChange: num(col + OUTPUTS.marginChange),
       lowestDscr: num(col + OUTPUTS.lowestDscr),
       maxPrice: num(col + OUTPUTS.maxPrice),
       priceCheck: String(readCell(hf, S, col + OUTPUTS.priceCheck)),
