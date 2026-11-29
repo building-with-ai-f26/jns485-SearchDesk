@@ -109,8 +109,8 @@
     .flags-box li.flash { background: #f3e3a0; }
     .flag-field { font-weight: 600; color: var(--gold-text); }
     /* Small ⚑ next to a field that has a flag; the full text is only in the box above */
-    .field.has-flag { position: relative; }
-    .flag-mark { position: absolute; top: -2px; right: 0; border: 1px solid #ecd98f; background: var(--gold-soft); color: var(--gold-text); border-radius: 999px; font: inherit; font-size: 12px; font-weight: 700; line-height: 1; padding: 3px 7px; cursor: pointer; }
+    .field.has-flag > label, .field.has-flag > .label { display: inline-block; }
+    .flag-mark { margin-left: 4px; vertical-align: 1px; border: 1px solid #ecd98f; background: var(--gold-soft); color: var(--gold-text); border-radius: 999px; font: inherit; font-size: 12px; font-weight: 700; line-height: 1; padding: 3px 7px; cursor: pointer; }
     .flag-mark:hover { background: #f3e3a0; }
 
     /* ---------- Help bubbles (ⓘ): tap or click to open, works on phones ---------- */
@@ -1648,8 +1648,10 @@
         btn.dataset.flag = "flag-" + i;
         btn.textContent = "⚑";
         btn.setAttribute("aria-label", `${target[1]} has ${count === 1 ? "a flag" : count + " flags"}: show in Check before running the model`);
+        // Right after the field's label text (a sibling, so relabeling SDE/EBITDA doesn't remove it)
         field.classList.add("has-flag");
-        field.appendChild(btn);
+        const label = field.querySelector(":scope > label, :scope > .label");
+        if (label) label.after(btn); else field.prepend(btn);
       });
     }
     function jumpToFlag(id) {
@@ -1692,10 +1694,9 @@
       const flags = Array.isArray(f.flags) ? f.flags : [];
       showFlags(flags);
 
-      if (f.summary || flags.length) {
-        const parts = [];
-        if (flags.length) parts.push("Check before running the model:\n" + flags.map(fl => "- " + fl.note).join("\n"));
-        if (f.summary) parts.push("AI summary: " + f.summary);
+      // Flags appear only in the "Check before running the model" box, not copied into Notes.
+      if (f.summary) {
+        const parts = ["AI summary: " + f.summary];
         if (pastedText) parts.push("--- Teaser text ---\n" + pastedText);
         const existing = $("f-notes").value.trim();
         if (existing) parts.push(existing);
