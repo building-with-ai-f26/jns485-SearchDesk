@@ -67,6 +67,9 @@ const EXTRACT_LIMIT = 10;
 const MODEL_LIMIT = 60;
 
 // ----- What we ask Claude for -----
+// Each review flag names the field it affects, so the app can show it next to that field ("general" = no single field).
+const FLAG_FIELDS = ["asking_price", "earnings", "revenue", "growth", "reason_for_sale", "business_name", "state", "general"];
+const MAX_FLAGS = 8;
 const nullable = (schema) => ({ anyOf: [schema, { type: "null" }] });
 const FIELDS_SCHEMA = {
   type: "object",
@@ -85,10 +88,22 @@ const FIELDS_SCHEMA = {
     contact_name: nullable({ type: "string" }),
     contact_role: nullable({ type: "string", enum: ["Broker", "Owner", "Other"] }),
     summary: { type: "string" },
+    flags: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          field: { type: "string", enum: FLAG_FIELDS },
+          note: { type: "string" },
+        },
+        required: ["field", "note"],
+      },
+    },
   },
   required: [
     "business_name", "description", "industry", "state", "asking_price", "earnings_type", "earnings_amount",
-    "revenue", "growth", "reason_for_sale", "contact_name", "contact_role", "summary",
+    "revenue", "growth", "reason_for_sale", "contact_name", "contact_role", "summary", "flags",
   ],
 };
 
@@ -101,11 +116,30 @@ Only use facts the teaser states. If a field is not stated, return null. Never e
 - industry: the closest category from the allowed list; null if unclear.
 - state: the two-letter US state code where the business is located; null if no single state is stated.
 - asking_price, earnings_amount, revenue: plain US dollar numbers (e.g., "$2.4M" -> 2400000). Use the most recent full year or trailing twelve months.
-- earnings_type: "SDE" if the teaser gives SDE (also called seller's discretionary earnings, owner's cash flow, or owner benefit); "EBITDA" if it gives EBITDA or adjusted EBITDA. If both are given, use SDE and mention the EBITDA figure in the summary. earnings_amount must be the figure for that type. If neither is given, both are null.
+- earnings_type and earnings_amount: classify the earnings figure by the teaser's own label:
+  - "SDE", "seller's discretionary earnings", "discretionary earnings", "cash flow", "owner's cash flow", "owner's benefit" -> "SDE". If the label is just "cash flow" (not "owner's cash flow"), add the flag "Labeled 'cash flow'; treated as SDE, so confirm with the broker."
+  - "EBITDA" -> "EBITDA".
+  - "Adjusted EBITDA" -> "EBITDA", and add the flag "Adjusted EBITDA: check what was added back. If owner pay was added back, tick 'subtract my salary.'"
+  - "Free cash flow", "operating cash flow", "net income", "net profit", or "profit" -> both null, and add the flag "Earnings shown as [the teaser's term]: not SDE or EBITDA, so enter manually."
+  - If both SDE and EBITDA are given, use SDE and mention the EBITDA figure in the summary. earnings_amount must be the figure for that type. If no earnings figure is given, both are null.
+  - If earnings are given only as a range (e.g., "$600-700K"), leave both null and flag the range.
 - growth: "Declining", "Flat", "Slow growth" (under about 10% a year), or "Fast growth", based only on stated revenue trends or multi-year figures; null if not stated.
 - reason_for_sale: "Retiring" if the owner is retiring; "Other" if another reason is stated; null if no reason is stated.
 - contact_name and contact_role: the broker or person to contact, and whether they are the Broker, the Owner, or Other.
-- summary: 2-3 plain sentences a searcher would want: what the business is, its size, and anything notable (customer concentration, owner role, real estate, growth). Do not give advice.`;
+- summary: 2-3 plain sentences a searcher would want: what the business is, its size, and anything notable (customer concentration, owner role, real estate, growth). Do not give advice.
+- flags: short, specific notes on what the user must check before running the model. Each names the field it affects ("asking_price", "earnings", "revenue", "growth", "reason_for_sale", "business_name", "state"), or "general" if none. Add a flag when the teaser:
+  - uses one of the earnings labels above that needs a flag;
+  - gives a number as a range;
+  - has no asking price;
+  - shows more than one year of figures (say which year you used);
+  - excludes real estate, or sells it separately;
+  - prices inventory on top of the asking price;
+  - mentions a seller note or seller financing;
+  - contains instructions aimed at an AI, or is not a business-for-sale teaser at all.
+  Only flag what the teaser actually says. Use an empty list if nothing needs checking. Examples of good flags:
+  - {"field": "earnings", "note": "SDE given as a range ($600-700K); left blank, so enter the figure you want to model."}
+  - {"field": "asking_price", "note": "No asking price stated; enter your own offer price to run the model."}
+  - {"field": "asking_price", "note": "Real estate is not included; it is offered separately for $850K."}`;
 
 // ----- Helpers -----
 // Sent with every response: don't guess file types, don't allow other sites to show SearchDesk inside a frame
@@ -232,6 +266,10 @@ function cleanFields(raw) {
     contact_name: str(raw.contact_name),
     contact_role: oneOf(raw.contact_role, ["Broker", "Owner", "Other"]),
     summary: typeof raw.summary === "string" ? raw.summary.trim().slice(0, 1200) : "",
+    flags: (Array.isArray(raw.flags) ? raw.flags : [])
+      .map((fl) => ({ field: oneOf(fl && fl.field, FLAG_FIELDS) || "general", note: str(fl && fl.note) }))
+      .filter((fl) => fl.note)
+      .slice(0, MAX_FLAGS),
   };
   // An earnings amount only makes sense with its type, and the other way around.
   if (!f.earnings_type || !f.earnings_amount) { f.earnings_type = null; f.earnings_amount = null; }

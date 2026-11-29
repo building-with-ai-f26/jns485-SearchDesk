@@ -32,7 +32,7 @@
 - `model/searchdesk-model-template.xlsx` (v1.0, approved by the builder) is the **only source of financial math**. Never re-implement its calculations in JavaScript; if the formula engine can't evaluate a formula, report it.
 - The AI only extracts teaser facts; the user sets My assumptions.
 - SearchDesk writes only these cells on the Assumptions sheet: deal inputs B5 business name, B6 earnings type, B7 revenue, B8 earnings, B9 asking price, B10 offer price, B18 subtract salary from EBITDA; assumptions B17, B22–B24, B27–B34, B38–B40, B64 (Investor 1), B76. All formulas, formats, dropdowns, and conditional formatting are preserved, and the file is set to fully recalculate in Excel.
-- **Run model evals:** None yet. Manual check: read the teasers in `test-data/` and compare with the expected fields in `test-data/README.md` (each run costs well under 1¢).
+- **Run extraction evals:** start the server, then `node eval/run-eval.js <label>` (e.g. `after`). It makes 10 real Claude calls (about half a cent, and exactly the 10-per-15-minute teaser limit), scores them on the 4 rules in `eval/RUBRIC.md`, and saves `eval/results-<label>.md` with a before-vs-after table. `/api/extract` also returns `flags` (review notes, each tied to a field), shown in the app's "Check before running the model" box.
 
 ## 2a. Analytics (PostHog, US cloud)
 - Installed in `docs/index.html` and `app/index.html`: pageviews, click autocapture, and session replay. The `phc_` project key is PostHog's public write-only key, so it lives in the HTML (not `.env`).

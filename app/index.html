@@ -101,6 +101,12 @@
       display: grid; place-items: center; font-weight: 700; font-size: 15px;
     }
     .callout { margin-top: 14px; background: var(--gold-soft); border: 1px solid #ecd98f; border-left: 4px solid var(--gold); border-radius: 8px; padding: 12px 14px; font-size: 14px; }
+    .flags-box { margin: 14px 0 4px; }
+    .flags-box h3 { margin: 0 0 6px; }
+    .flags-box ul { margin: 0; padding-left: 18px; }
+    .flags-box li { margin: 3px 0; }
+    .flag-field { font-weight: 600; color: var(--gold-text); }
+    .field-flag { margin: 5px 0 0; font-size: 12.5px; color: var(--gold-text); background: var(--gold-soft); border-left: 3px solid var(--gold); border-radius: 4px; padding: 4px 8px; }
     .edit-banner { margin-top: 14px; display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; background: var(--navy-soft); border-left: 4px solid var(--gold); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
 
     /* ---------- Buttons (one set everywhere) ---------- */
@@ -407,6 +413,11 @@
               <h2>Review facts</h2>
               <p class="meta">Check every field. Fields marked <span class="ai-tag">AI</span> came from the teaser; editing one clears the mark.</p>
             </div>
+          </div>
+          <!-- Review flags from the teaser reader; each also appears next to the field it affects -->
+          <div class="callout flags-box ph-mask" id="flags-box" role="note" hidden>
+            <h3>Check before running the model</h3>
+            <ul id="flags-list"></ul>
           </div>
           <div class="add-grid">
             <div>
@@ -1259,6 +1270,7 @@
       editingId = id;
       setFormValues(d);
       clearAiMarks();
+      clearFlags();
       aiFilledThisDeal = false;
       modelResult = null; // a different deal: clear the last model run
       $("m-results").innerHTML = "";
@@ -1283,6 +1295,7 @@
       $("cancel-btn").hidden = true;
       $("f-role").value = "Broker";
       clearAiMarks();
+      clearFlags();
       aiFilledThisDeal = false;
       // Clear the teaser box too, so the next deal starts fresh
       $("t-text").value = "";
@@ -1467,6 +1480,36 @@
         `Anything the teaser didn't state is left blank. Check each field, then save.` + costLine, "ok");
     }
 
+    // Review flags: listed in the "Check before running the model" box, and repeated under the field they affect.
+    const FLAG_TARGETS = {
+      asking_price: ["f-price", "Asking price"], earnings: ["f-earnings", "Earnings"], revenue: ["f-revenue", "Revenue"],
+      growth: ["f-growth", "Growth"], reason_for_sale: ["f-reason", "Reason for sale"],
+      business_name: ["f-name", "Business name"], state: ["f-state", "State"],
+    };
+    function clearFlags() {
+      $("flags-box").hidden = true;
+      $("flags-list").innerHTML = "";
+      document.querySelectorAll(".field-flag").forEach(el => el.remove());
+    }
+    function showFlags(flags) {
+      clearFlags();
+      if (!flags.length) return;
+      $("flags-list").innerHTML = flags.map(fl => {
+        const target = FLAG_TARGETS[fl.field];
+        return `<li>${target ? `<span class="flag-field">${target[1]}:</span> ` : ""}${escapeHtml(fl.note)}</li>`;
+      }).join("");
+      $("flags-box").hidden = false;
+      for (const fl of flags) {
+        const target = FLAG_TARGETS[fl.field];
+        const field = target && $(target[0]).closest(".field");
+        if (!field) continue;
+        const p = document.createElement("p");
+        p.className = "field-flag ph-mask";
+        p.textContent = fl.note;
+        field.appendChild(p);
+      }
+    }
+
     // Put Claude's fields into the form. Only fields it found are changed and highlighted.
     function applyExtracted(f, pastedText) {
       clearAiMarks();
@@ -1491,9 +1534,13 @@
       setAmount("f-revenue", f.revenue);
       setChoice("f-growth", f.growth, GROWTH);
       setChoice("f-reason", f.reason_for_sale, ["Retiring", "Other"]);
+      const flags = Array.isArray(f.flags) ? f.flags : [];
+      showFlags(flags);
 
-      if (f.summary) {
-        const parts = ["AI summary: " + f.summary];
+      if (f.summary || flags.length) {
+        const parts = [];
+        if (flags.length) parts.push("Check before running the model:\n" + flags.map(fl => "- " + fl.note).join("\n"));
+        if (f.summary) parts.push("AI summary: " + f.summary);
         if (pastedText) parts.push("--- Teaser text ---\n" + pastedText);
         const existing = $("f-notes").value.trim();
         if (existing) parts.push(existing);

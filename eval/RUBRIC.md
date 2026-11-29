@@ -34,7 +34,8 @@ Ranges, missing figures, and model-relevant details are flagged for the user to 
 
 - **Pass:** every flag listed for that teaser in `eval/expected.json` shows up. Extra flags are not penalized. A teaser with no expected flags passes.
 - **Fail:** any expected flag is missing.
-- **How flags are detected:** the app has no separate flags field today, so the only place Claude can flag something is the `summary`. The script checks the summary for each flag's keywords (patterns in `eval/run-eval.js`). This is a keyword check, not a judgment call: a flag phrased in unexpected words can be missed, so failures are worth a quick read of the saved summary (`eval/results-before.json`).
+- **How flags are detected:** the script checks each flag's keywords (patterns in `eval/run-eval.js`) against Claude's `flags` field and its `summary` together, so a flag written in either place counts. This is a keyword check, not a judgment call: a flag phrased in unexpected words can be missed, so failures are worth a quick read of the saved answers (`eval/results-<run>.json`).
+- **Scoring change (after the baseline):** the baseline run (`results-before.md`) was scored on the summary alone, because the extraction output had no flags field then. The improvement added a `flags` field, and rule 4 now reads it as well as the summary. The keyword patterns, test teasers, and expected answers did not change, so a baseline answer would score the same under the new check.
 
 ## Scoring notes
 - Ranges: a range like "SDE $600-700K" is not one figure. Blank earnings or the conservative low end both pass rule 1; a midpoint or the high end is a guess and fails.

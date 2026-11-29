@@ -19,8 +19,8 @@ const label = (process.argv[2] || "before").replace(/[^a-z0-9-]/gi, "");
 const NUMBERS = ["asking_price", "earnings_amount", "revenue"];
 const RULES = ["Accurate", "Earnings type", "No guessing", "Flags"];
 
-// Rule 4: the app has no flags field yet, so flags can only appear in the summary.
-// A flag counts as present when every pattern in its list matches the summary.
+// Rule 4: flags are read from the new "flags" field (each flag's note) plus the summary, so a flag
+// written in either place counts. A flag counts as present when every pattern in its list matches that text.
 const FLAGS = {
   adjusted_ebitda: [/adjusted\s+ebitda/i, /add[- ]?backs?|added back|owner('s)? (pay|compensation|salary)|subtract.{0,20}salary/i],
   vague_cash_flow: [/cash flow/i, /confirm|verify|clarif|check with|ask (the )?broker/i],
@@ -64,11 +64,34 @@ function score(expected, got) {
   for (const phrase of expected.forbidden || []) {
     if (f.summary.toLowerCase().includes(phrase.toLowerCase())) notes["No guessing"].push(`summary says "${phrase}"`);
   }
-  // 4. Flags what matters.
+  // 4. Flags what matters: the flags field (if the server sends one) plus the summary.
+  const flagText = [...(Array.isArray(f.flags) ? f.flags.map((fl) => fl.note) : []), f.summary].join("\n");
   for (const flag of expected.flags) {
-    if (!FLAGS[flag].every((re) => re.test(f.summary))) notes.Flags.push(`missing flag: ${flag}`);
+    if (!FLAGS[flag].every((re) => re.test(flagText))) notes.Flags.push(`missing flag: ${flag}`);
   }
   return notes;
+}
+
+// For any run other than "before": a per-teaser, per-rule comparison with eval/results-before.json.
+function compareWithBefore(rows) {
+  const beforePath = path.join(HERE, "results-before.json");
+  if (label === "before" || !fs.existsSync(beforePath)) return [];
+  const before = Object.fromEntries(JSON.parse(fs.readFileSync(beforePath, "utf8")).map((b) => [b.file, b]));
+  const cell = (b, a) => (b === a ? (a ? "✅" : "❌") : b ? "✅ → ❌" : "❌ → ✅");
+  const totals = { before: 0, after: 0 };
+  const lines = rows.map((r, i) => {
+    const b = before[r.t.file];
+    if (!b) return `| ${i + 1} | \`${r.t.file}\` | ${RULES.map(() => "n/a").join(" | ")} | – → ${r.points}/4 |`;
+    totals.before += b.points; totals.after += r.points;
+    return `| ${i + 1} | \`${r.t.file}\` | ${RULES.map((rule, j) => cell(b.notes[rule].length === 0, r.pass[j])).join(" | ")} | ${b.points}/4 → ${r.points}/4 |`;
+  });
+  return [
+    `## Before vs ${label}`, "",
+    `| # | Teaser | ${RULES.join(" | ")} | Score |`,
+    `| --- | --- | ${RULES.map(() => "---").join(" | ")} | --- |`,
+    ...lines,
+    `| | **Total** | | | | | **${totals.before}/40 → ${totals.after}/40** |`, "",
+  ];
 }
 
 async function extract(text) {
@@ -127,12 +150,15 @@ async function main() {
     ...rows.flatMap((r, i) => {
       const fails = RULES.filter((rule) => r.notes[rule].length);
       if (!fails.length) return [];
+      const flagNotes = (r.got.fields?.flags || []).map((fl) => `${fl.field}: ${fl.note}`);
       return [`**${i + 1}. ${r.t.file}**`, ...fails.map((rule) => `- ${rule}: ${r.notes[rule].join("; ")}`),
+        ...(r.got.fields && "flags" in r.got.fields ? [`- Flags Claude wrote: ${flagNotes.length ? flagNotes.map((n) => `"${n}"`).join("; ") : "none"}`] : []),
         `- Summary Claude wrote: "${(r.got.fields?.summary || "").replace(/\s+/g, " ")}"`, ""];
     }),
+    ...compareWithBefore(rows),
     "## How to read this",
     "",
-    "- Flags are detected by keywords in Claude's summary (the app has no separate flags field yet). Patterns are in `eval/run-eval.js`.",
+    "- Flags are detected by keywords in Claude's flags field and summary. Patterns are in `eval/run-eval.js`.",
     `- Claude's full answers are saved in \`eval/results-${label}.json\`.`,
     "",
   ].join("\n");
