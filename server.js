@@ -10,6 +10,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
+import { neutralDealWording } from "./wording.js";
 import {
   getTemplateDefaults, validateInputs, calculate, fillTemplate, downloadName, ModelInputError, ModelEngineError,
 } from "./model.js";
@@ -55,7 +56,7 @@ const STATES = ["AL","AK","AZ","AR","CA","CO","CT","DE","DC","FL","GA","HI","ID"
 
 const MAX_PDF_BYTES = 5 * 1024 * 1024; // 5 MB
 const MAX_BODY_BYTES = 7 * 1024 * 1024; // a 5 MB PDF is about 6.7 MB once base64-encoded, plus pasted text
-const TOO_LARGE_MESSAGE = "That upload is too large. PDFs must be 5 MB or smaller. Try a smaller PDF, or copy the teaser text and paste it instead.";
+const TOO_LARGE_MESSAGE = "That upload is too large. PDFs must be 5 MB or smaller. Try a smaller PDF, or copy the deal financials and paste them instead.";
 
 const MAX_MODEL_BODY_BYTES = 32 * 1024; // /api/model only receives a few numbers
 const MAX_TEXT_CHARS = 100_000;
@@ -272,7 +273,7 @@ function cleanFields(raw) {
     contact_role: oneOf(raw.contact_role, ["Broker", "Owner", "Other"]),
     summary: typeof raw.summary === "string" ? raw.summary.trim().slice(0, 1200) : "",
     flags: (Array.isArray(raw.flags) ? raw.flags : [])
-      .map((fl) => ({ field: oneOf(fl && fl.field, FLAG_FIELDS) || "general", note: str(fl && fl.note) }))
+      .map((fl) => ({ field: oneOf(fl && fl.field, FLAG_FIELDS) || "general", note: neutralDealWording(str(fl && fl.note)) }))
       .filter((fl) => fl.note)
       .slice(0, MAX_FLAGS),
   };
@@ -284,14 +285,14 @@ function cleanFields(raw) {
 // ----- POST /api/extract -----
 async function handleExtract(req, res) {
   if (!originAllowed(req)) {
-    return sendError(res, 403, "forbidden_origin", "Teaser reading only works from the SearchDesk app itself.");
+    return sendError(res, 403, "forbidden_origin", "Deal reading only works from the SearchDesk app itself.");
   }
   const wait = extractLimiter.wait(clientIp(req));
   if (wait) {
     const minutes = Math.max(1, Math.ceil(wait / 60));
     res.setHeader("Retry-After", String(wait));
     return sendError(res, 429, "too_many_requests",
-      `You've read ${EXTRACT_LIMIT} teasers in the last 15 minutes, which is the limit. Try again in about ${minutes} minute${minutes === 1 ? "" : "s"}, or enter this deal by hand.`);
+      `You've read ${EXTRACT_LIMIT} deals in the last 15 minutes, which is the limit. Try again in about ${minutes} minute${minutes === 1 ? "" : "s"}, or enter this deal by hand.`);
   }
   if (Number(req.headers["content-length"]) > MAX_BODY_BYTES) {
     res.setHeader("Connection", "close");
@@ -318,15 +319,15 @@ async function handleExtract(req, res) {
 
   const text = typeof body.text === "string" ? body.text.trim() : "";
   const pdfB64 = body.pdf && typeof body.pdf.data === "string" ? body.pdf.data : "";
-  if (!text && !pdfB64) return sendError(res, 400, "empty", "Paste teaser text or choose a PDF first.");
-  if (text.length > MAX_TEXT_CHARS) return sendError(res, 400, "too_long", "That text is very long. Paste just the teaser (under 100,000 characters).");
+  if (!text && !pdfB64) return sendError(res, 400, "empty", "Paste deal financials or choose a PDF first.");
+  if (text.length > MAX_TEXT_CHARS) return sendError(res, 400, "too_long", "That text is very long. Paste just the deal financials (under 100,000 characters).");
 
   const content = [];
   if (pdfB64) {
     const bytes = Buffer.from(pdfB64, "base64");
     if (bytes.length > MAX_PDF_BYTES) return sendError(res, 413, "too_large", TOO_LARGE_MESSAGE);
     if (bytes.subarray(0, 5).toString("latin1") !== "%PDF-") {
-      return sendError(res, 400, "bad_pdf", "That file doesn't look like a PDF. Check the file, or copy the teaser text and paste it instead.");
+      return sendError(res, 400, "bad_pdf", "That file doesn't look like a PDF. Check the file, or copy the deal financials and paste them instead.");
     }
     content.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: bytes.toString("base64") } });
   }
@@ -354,10 +355,10 @@ async function handleExtract(req, res) {
   // Token use and cost go to the server console only (the app doesn't show them). No teaser content is logged.
   console.log(`Teaser read: ${MODEL_LABEL}, ${cost.inputTokens} input + ${cost.outputTokens} output tokens, est. $${cost.usd.toFixed(5)} (${response.stop_reason})`);
   if (response.stop_reason === "refusal") {
-    return sendJson(res, 422, { error: { code: "refusal", message: "Claude declined to read this document. Try pasting the teaser text instead." }, cost, model: MODEL_LABEL });
+    return sendJson(res, 422, { error: { code: "refusal", message: "Claude declined to read this document. Try pasting the deal financials instead." }, cost, model: MODEL_LABEL });
   }
   if (response.stop_reason === "max_tokens") {
-    return sendJson(res, 502, { error: { code: "cut_off", message: "Claude's answer was cut off. Try again, or paste a shorter teaser." }, cost, model: MODEL_LABEL });
+    return sendJson(res, 502, { error: { code: "cut_off", message: "Claude's answer was cut off. Try again, or paste less text." }, cost, model: MODEL_LABEL });
   }
   const textBlock = response.content.find((b) => b.type === "text");
   let raw;
@@ -370,7 +371,7 @@ async function handleExtract(req, res) {
 
 // Setup problems (key, access, billing): on your computer, say exactly what to fix. On the public site,
 // visitors get a general message instead, so they learn nothing about how the server is set up.
-const UNAVAILABLE_MESSAGE = "AI teaser reading is unavailable right now. You can still enter the deal by hand.";
+const UNAVAILABLE_MESSAGE = "AI deal reading is unavailable right now. You can still enter the deal by hand.";
 const setupMessage = (localMessage) => (ON_RENDER ? UNAVAILABLE_MESSAGE : localMessage);
 
 // Turn SDK errors into plain messages (never include the key or Anthropic's raw error text).
@@ -387,12 +388,12 @@ function sendApiError(res, err, hadPdf) {
   if (err instanceof Anthropic.BadRequestError) {
     const msg = String(err.message || "");
     if (hadPdf && /pdf|document/i.test(msg)) {
-      return sendError(res, 400, "bad_pdf", "Claude couldn't read that PDF (it may be damaged, password-protected, or too long). Copy the teaser text and paste it instead.");
+      return sendError(res, 400, "bad_pdf", "Claude couldn't read that PDF (it may be damaged, password-protected, or too long). Copy the deal financials and paste them instead.");
     }
     if (/credit|billing|balance/i.test(msg)) {
       return sendError(res, 402, "billing", setupMessage("Your Anthropic account is out of credit (or hit its spend limit). Add credit in the Anthropic Console and try again."));
     }
-    return sendError(res, 400, "api_bad_request", "Anthropic couldn't process this request. Try again, or paste the teaser text instead.");
+    return sendError(res, 400, "api_bad_request", "Anthropic couldn't process this request. Try again, or paste the deal financials instead.");
   }
   if (err instanceof Anthropic.APIConnectionError) {
     return sendError(res, 502, "no_connection", "Couldn't reach Anthropic. Check your internet connection and try again.");

@@ -246,7 +246,22 @@
     .scen-card dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
     .disclaimer { font-size: 12px; color: var(--muted); margin: 12px 0 0; }
 
-    /* ---------- My settings: one column of full-width cards ---------- */
+    /* ---------- Home: headline, 4 numbered steps, start button ---------- */
+    .home { max-width: 960px; margin: 0 auto; }
+    .home-hero { text-align: center; padding: 20px 0 28px; }
+    .home-hero h1 { font-size: 36px; max-width: 720px; margin: 0 auto 10px; }
+    .home-hero .lede { font-size: 18px; max-width: 620px; margin: 0 auto; }
+    .home-steps { list-style: none; margin: 0 0 28px; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .home-step { background: var(--card); border: 1px solid var(--border); border-top: 4px solid var(--gold); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+    .home-step h2 { font-size: 16px; }
+    .home-step p { font-size: 14px; color: var(--muted); margin: 0; flex: 1; }
+    .home-step a { font-size: 14px; }
+    .home-cta { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .home-cta .btn { font-size: 16px; padding: 12px 28px; }
+    .home-cta .meta { font-size: 14px; }
+    .home-note { font-size: 12px; color: var(--muted); text-align: center; margin: 28px 0 0; }
+
+    /* ---------- Model Assumptions: one column of full-width cards ---------- */
     .settings-stack { max-width: 760px; margin: 0 auto; }
     .settings-stack .card { padding: 28px 32px; margin-bottom: 24px; }
     .settings-stack .card-head { margin-bottom: 22px; }
@@ -312,6 +327,7 @@
     /* ---------- Tablet ---------- */
     @media (max-width: 860px) {
       .add-grid, .assume-grid { grid-template-columns: 1fr; }
+      .home-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .screen-panel { position: static; }
       .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
@@ -350,6 +366,12 @@
       .fin { max-width: none; }
       .cards { grid-template-columns: 1fr; }
       .checklist .detail { overflow-wrap: anywhere; }
+      .navlinks a { font-size: 13px; padding: 10px 2px 9px; }
+      .home-hero { padding: 4px 0 20px; }
+      .home-hero h1 { font-size: 26px; }
+      .home-hero .lede { font-size: 16px; }
+      .home-steps { grid-template-columns: 1fr; gap: 12px; margin-bottom: 22px; }
+      .home-cta .btn { width: 100%; }
     }
   </style>
   <!-- PostHog analytics (US cloud). Pageviews, clicks, session replay, and 5 custom events (see track() below).
@@ -371,11 +393,11 @@
   </script>
 </head>
 <body>
-  <!-- Top navigation: one page, three views. The address (#/analyze, #/pipeline, #/settings) picks the view,
+  <!-- Top navigation: one page, four views. The address (#/home, #/analyze, #/pipeline, #/assumptions) picks the view,
        so the back button and refresh work. -->
   <header class="topnav">
     <div class="topnav-inner">
-      <a class="brand" href="#/analyze" aria-label="SearchDesk home">
+      <a class="brand" href="#/home" aria-label="SearchDesk home">
         <!-- Logo: a flat desk (top + two legs) with a small laptop on it -->
         <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
           <g class="logo-desk">
@@ -390,43 +412,83 @@
         <span>SearchDesk</span>
       </a>
       <nav class="navlinks" aria-label="Main">
+        <a href="#/home" data-view="home">Home</a>
         <a href="#/analyze" data-view="analyze">Analyze<span class="long"> a deal</span></a>
         <a href="#/pipeline" data-view="pipeline">Pipeline</a>
-        <a href="#/settings" data-view="settings"><span class="long">My settings</span><span class="short">Settings</span></a>
+        <a href="#/assumptions" data-view="assumptions"><span class="long">Model Assumptions</span><span class="short">Assumptions</span></a>
       </nav>
     </div>
   </header>
 
   <main class="container">
 
-    <!-- ================= VIEW: ANALYZE A DEAL (home) ================= -->
+    <!-- ================= VIEW: HOME (first page visitors see) ================= -->
+    <div class="view home" id="view-home" data-view="home" hidden>
+      <div class="home-hero">
+        <h1>Turn any deal's details into an acquisition model in minutes</h1>
+        <p class="lede">See whether a deal is affordable, financeable, and worth pursuing.</p>
+      </div>
+      <ol class="home-steps">
+        <li class="home-step">
+          <span class="step-num" aria-hidden="true">1</span>
+          <h2>Set your assumptions</h2>
+          <p>Your financing, costs, and targets. They apply to every deal, and you can change them anytime.</p>
+          <a href="#/assumptions">Model Assumptions</a>
+        </li>
+        <li class="home-step">
+          <span class="step-num" aria-hidden="true">2</span>
+          <h2>Add deal financials</h2>
+          <p>Paste them in or upload a PDF.</p>
+          <a href="#/analyze">Analyze a deal</a>
+        </li>
+        <li class="home-step">
+          <span class="step-num" aria-hidden="true">3</span>
+          <h2>Review the facts</h2>
+          <p>Check what was extracted and any flags.</p>
+          <a href="#/analyze">Analyze a deal</a>
+        </li>
+        <li class="home-step">
+          <span class="step-num" aria-hidden="true">4</span>
+          <h2>Run the model</h2>
+          <p>See 4 scenarios, the max price you can pay, and returns, then download the Excel model.</p>
+          <a href="#/analyze">Analyze a deal</a>
+        </li>
+      </ol>
+      <div class="home-cta">
+        <a class="btn" href="#/analyze">Analyze a deal</a>
+        <p class="meta">First time? <a href="#/assumptions">Start with Model Assumptions</a></p>
+      </div>
+      <p class="home-note">Results are rough estimates for screening, not financial or lending advice.</p>
+    </div>
+
+    <!-- ================= VIEW: ANALYZE A DEAL ================= -->
     <div class="view" id="view-analyze" data-view="analyze">
       <div class="page-head">
         <h1 id="form-title" class="ph-mask">Analyze a deal</h1>
-        <p class="lede">Paste a broker teaser, check the facts, and run the SearchDesk acquisition model.</p>
+        <p class="lede">Paste deal financials, check the facts, and run the SearchDesk acquisition model.</p>
         <div class="edit-banner" id="edit-banner" hidden>
           <span>You're editing a saved deal. Changes are saved when you click <strong>Update deal</strong>.</span>
           <button type="button" class="btn-link" id="cancel-edit-top">Start a new deal instead</button>
         </div>
       </div>
 
-      <!-- STEP 1: AI teaser reading (needs the server: npm start) -->
+      <!-- STEP 1: AI deal reading (needs the server: npm start) -->
       <section class="card step" id="add">
         <div class="step-head">
           <span class="step-num" aria-hidden="true">1</span>
           <div>
-            <h2>Add teaser <span class="ai-tag">AI</span></h2>
+            <h2>Add deal financials <span class="ai-tag">AI</span></h2>
             <p class="meta">Claude fills in step 2 for you, or skip this and type the facts yourself.</p>
           </div>
         </div>
         <div class="teaser-box" id="teaser-box">
-          <textarea id="t-text" placeholder="Paste the teaser text here, or upload a PDF teaser…" aria-label="Teaser text"></textarea>
+          <textarea id="t-text" placeholder="Paste deal financials here, or upload a PDF…" aria-label="Deal financials"></textarea>
           <div class="teaser-actions">
             <label class="btn btn-secondary file-btn">Upload PDF<input type="file" id="t-pdf" accept="application/pdf,.pdf" hidden /></label>
             <span class="meta" id="t-file"></span>
             <button type="button" class="btn-link" id="t-file-clear" hidden>Remove PDF</button>
             <span class="spacer"></span>
-            <button type="button" class="btn" id="t-read">Read teaser</button>
+            <button type="button" class="btn" id="t-read">Read deal</button>
           </div>
           <div class="teaser-status" id="t-status" role="status"></div>
         </div>
@@ -439,10 +501,10 @@
             <span class="step-num" aria-hidden="true">2</span>
             <div>
               <h2>Review facts</h2>
-              <p class="meta">Check every field. Fields marked <span class="ai-tag">AI</span> came from the teaser; editing one clears the mark.</p>
+              <p class="meta">Check every field. Fields marked <span class="ai-tag">AI</span> came from the deal info; editing one clears the mark.</p>
             </div>
           </div>
-          <!-- Review flags from the teaser reader; each also appears next to the field it affects -->
+          <!-- Review flags from the AI deal reader; each also appears next to the field it affects -->
           <div class="callout flags-box ph-mask" id="flags-box" role="note" hidden>
             <h3>Check before running the model</h3>
             <ul id="flags-list"></ul>
@@ -540,7 +602,7 @@
 
             <aside class="screen-panel ph-mask">
               <div id="screen"></div>
-              <a class="btn-link" href="#/settings">Edit my buy box</a>
+              <a class="btn-link" href="#/assumptions#buybox">Edit your buy box</a>
             </aside>
           </div>
         </section>
@@ -551,7 +613,7 @@
             <span class="step-num" aria-hidden="true">3</span>
             <div>
               <h2>Run model <span class="src-badge">SearchDesk model</span></h2>
-              <p class="meta">Uses the facts above and your assumptions: <span id="as-summary" class="ph-mask"></span> <a href="#/settings" id="as-link">Edit</a></p>
+              <p class="meta">Uses the facts above and your assumptions: <span id="as-summary" class="ph-mask"></span> <a href="#/assumptions" id="as-link">Edit Model Assumptions</a></p>
             </div>
           </div>
           <div class="model-actions">
@@ -609,14 +671,14 @@
       </section>
     </div>
 
-    <!-- ================= VIEW: MY SETTINGS ================= -->
+    <!-- ================= VIEW: MODEL ASSUMPTIONS ================= -->
     <!-- One column of full-width cards: Financing, Deal costs, Operating & targets, Scenarios, Buy box.
          The first four are the model assumptions (inputs to the SearchDesk Excel model, Assumptions sheet). -->
-    <div class="view" id="view-settings" data-view="settings" hidden>
+    <div class="view" id="view-assumptions" data-view="assumptions" hidden>
       <div class="settings-stack">
         <div class="page-head">
-          <h1>My settings</h1>
-          <p class="lede">Set these once. They're saved in this browser and used for every deal.</p>
+          <h1>Model Assumptions</h1>
+          <p class="lede">Your defaults, applied to every deal you analyze. Fine-tune a specific deal in the downloaded Excel model.</p>
           <div class="callout" id="settings-welcome" hidden>
             <strong>Welcome to SearchDesk.</strong> Check your assumptions below (they start from the SearchDesk model's defaults), then
             <a href="#/analyze">analyze your first deal</a>.
@@ -716,7 +778,7 @@
         <!-- BUY BOX -->
         <section class="card" id="buybox">
           <div class="card-head">
-            <h2>Buy box</h2>
+            <h2>Your buy box (deal criteria)</h2>
             <p class="meta">The deals you're looking for. Step 2 checks each deal against it.</p>
             <p class="meta ph-mask" id="bb-summary"></p>
           </div>
@@ -762,7 +824,7 @@
       </div>
     </div>
 
-    <p class="footnote">Data is saved in this browser only. All numbers are rough estimates for screening, not financial or investment advice.</p>
+    <p class="footnote" id="site-footnote">Data is saved in this browser only. All numbers are rough estimates for screening, not financial or investment advice.</p>
     <!-- Shared help bubble for every ⓘ button -->
     <div id="info-pop" class="info-pop" role="tooltip" hidden></div>
   </main>
@@ -893,7 +955,7 @@
           contactName: "Dana Reyes", contactRole: "Broker", link: "",
           askingPrice: 2400000, earningsType: "EBITDA", earnings: 650000, replaceOwner: false,
           revenue: 3900000, growth: "Slow growth", saleReason: "Retiring",
-          notes: "TEASER (fictional): Project Harbor. Established 1998 commercial cleaning company serving office parks, medical offices, and schools in eastern Massachusetts. About 85% recurring contract revenue, 120+ customers, none over 8% of revenue. Operations manager in place; EBITDA of about $650K already reflects the manager's pay. Owner is retiring after 26 years and will support a 6-month transition.",
+          notes: "SAMPLE DEAL INFO (fictional): Project Harbor. Established 1998 commercial cleaning company serving office parks, medical offices, and schools in eastern Massachusetts. About 85% recurring contract revenue, 120+ customers, none over 8% of revenue. Operations manager in place; EBITDA of about $650K already reflects the manager's pay. Owner is retiring after 26 years and will support a 6-month transition.",
           stage: "NDA signed", nextStep: "Review CIM financials and request 3 years of tax returns",
           dueDate: addDaysISO(-2), createdAt: addDaysISO(-9)
         },
@@ -902,7 +964,7 @@
           industry: "Home services", description: "Residential pool service", state: "FL",
           contactName: "Marcus Hale", contactRole: "Broker", link: "",
           askingPrice: 3800000, earningsType: "SDE", earnings: 820000, revenue: 4100000, growth: "Fast growth", saleReason: "Other",
-          notes: "TEASER (fictional): Fast-growing pool service and patio maintenance company in the Tampa area. Revenue up 35% last year on new residential routes. Owner is leaving to pursue another venture. Seller expects strong growth to continue.",
+          notes: "SAMPLE DEAL INFO (fictional): Fast-growing pool service and patio maintenance company in the Tampa area. Revenue up 35% last year on new residential routes. Owner is leaving to pursue another venture. Seller expects strong growth to continue.",
           stage: "Contacted / Teaser received", nextStep: "Send pass note to broker",
           dueDate: addDaysISO(0), createdAt: addDaysISO(-3)
         },
@@ -1146,7 +1208,7 @@
       if (!(deal.revenue > 0)) missing.push("revenue");
       if (deal.earnings == null) missing.push(deal.earningsType);
       if (!(deal.askingPrice > 0)) missing.push("asking price");
-      if (assumptions && buyerEquityPct() < -1e-9) missing.push("financing that adds up to 100% or less (see My settings)");
+      if (assumptions && buyerEquityPct() < -1e-9) missing.push("financing that adds up to 100% or less (see Model Assumptions)");
       return missing;
     }
     const modelKey = deal => JSON.stringify([deal, assumptions]);
@@ -1245,7 +1307,7 @@
       const rev = g == null ? "revenue growth isn't available" : g === 0 ? "revenue stays flat" : `revenue ${g > 0 ? "grows" : "falls"} ${asPoints(g)}% a year`;
       const pts = m == null ? "" : `${asPoints(m)} point${asPoints(m) === 1 ? "" : "s"}`;
       const mar = m == null ? "the margin change isn't available" : m === 0 ? "the earnings margin stays the same" : `the earnings margin ${m > 0 ? "improves" : "falls"} ${pts} a year`;
-      return `${s.name}: ${rev} and ${mar}, for years 1-5. Change it in My settings → Scenarios.`;
+      return `${s.name}: ${rev} and ${mar}, for years 1-5. Change it in Model Assumptions → Scenarios.`;
     }
 
     // One shared popover. Opens on click or tap, closes on a second tap, a tap elsewhere, Escape, scroll, or resize.
@@ -1544,8 +1606,8 @@
       $("t-file-clear").hidden = true;
       if (!file) return;
       const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
-      if (!isPdf) { $("t-pdf").value = ""; return setTeaserStatus("That file isn't a PDF. Choose a .pdf teaser, or paste the text instead.", "error"); }
-      if (file.size > MAX_PDF_BYTES) { $("t-pdf").value = ""; return setTeaserStatus("That PDF is larger than 5 MB. Try a smaller PDF, or copy the teaser text and paste it instead.", "error"); }
+      if (!isPdf) { $("t-pdf").value = ""; return setTeaserStatus("That file isn't a PDF. Choose a .pdf file, or paste the deal financials instead.", "error"); }
+      if (file.size > MAX_PDF_BYTES) { $("t-pdf").value = ""; return setTeaserStatus("That PDF is larger than 5 MB. Try a smaller PDF, or copy the deal financials and paste them instead.", "error"); }
       const reader = new FileReader();
       reader.onload = () => {
         teaserPdf = { name: file.name, data: String(reader.result).split(",")[1] || "" };
@@ -1553,7 +1615,7 @@
         $("t-file-clear").hidden = false;
         setTeaserStatus("", "");
       };
-      reader.onerror = () => setTeaserStatus("Couldn't open that file. Try again, or paste the teaser text instead.", "error");
+      reader.onerror = () => setTeaserStatus("Couldn't open that file. Try again, or paste the deal financials instead.", "error");
       reader.readAsDataURL(file);
     }
 
@@ -1566,14 +1628,14 @@
 
     async function readTeaser() {
       const text = $("t-text").value.trim();
-      if (!text && !teaserPdf) return setTeaserStatus("Paste teaser text or upload a PDF first.", "error");
+      if (!text && !teaserPdf) return setTeaserStatus("Paste deal financials or upload a PDF first.", "error");
 
       const source = text && teaserPdf ? "both" : teaserPdf ? "pdf" : "text";
       const startedAt = Date.now();
       const btn = $("t-read");
       btn.disabled = true;
       btn.textContent = "Reading…";
-      setTeaserStatus("Claude is reading the teaser. This usually takes a few seconds.", "");
+      setTeaserStatus("Claude is reading the deal info. This usually takes a few seconds.", "");
       let res, data;
       try {
         res = await fetch("/api/extract", {
@@ -1586,7 +1648,7 @@
         data = null;
       } finally {
         btn.disabled = false;
-        btn.textContent = "Read teaser";
+        btn.textContent = "Read deal";
       }
 
       // Token use and cost are logged in the server console only, not shown here.
@@ -1603,7 +1665,7 @@
         return setTeaserStatus("Couldn't reach the SearchDesk server. Make sure it's running (npm start) and that you opened http://localhost:3000.", "error");
       }
       if (!res.ok || !data.fields) {
-        const msg = data.error && data.error.message ? data.error.message : "Something went wrong reading the teaser. Try again.";
+        const msg = data.error && data.error.message ? data.error.message : "Something went wrong reading the deal info. Try again.";
         teaserEvent(false, data.error && data.error.code ? String(data.error.code) : "unknown", 0);
         return setTeaserStatus(escapeHtml(msg), "error");
       }
@@ -1612,7 +1674,7 @@
       teaserEvent(true, null, filled);
       setTeaserStatus(
         `<strong>Filled ${filled} field${filled === 1 ? "" : "s"}</strong> (marked <span class="ai-tag">AI</span>). ` +
-        `Anything the teaser didn't state is left blank.` +
+        `Anything the deal info didn't state is left blank.` +
         (data.fields.flags && data.fields.flags.length ? " Read <strong>Check before running the model</strong> in step 2." : " Check each field in step 2."), "ok");
     }
 
@@ -1697,7 +1759,7 @@
       // Flags appear only in the "Check before running the model" box, not copied into Notes.
       if (f.summary) {
         const parts = ["AI summary: " + f.summary];
-        if (pastedText) parts.push("--- Teaser text ---\n" + pastedText);
+        if (pastedText) parts.push("--- Deal info ---\n" + pastedText);
         const existing = $("f-notes").value.trim();
         if (existing) parts.push(existing);
         $("f-notes").value = parts.join("\n\n");
@@ -1707,17 +1769,23 @@
       renderScreen();
     }
 
-    // ----- Views (one page, three views picked by the address: #/analyze, #/pipeline, #/settings) -----
+    // ----- Views (one page, four views picked by the address: #/home, #/analyze, #/pipeline, #/assumptions) -----
     // Using the # part of the address means no server routes are needed, and back, forward, and refresh work.
-    const VIEWS = { analyze: "Analyze a deal", pipeline: "Pipeline", settings: "My settings" };
-    // Links from before the views existed (#add, #pipeline, ...) still land on the right view
-    const OLD_LINKS = { "#add": "analyze", "#pipeline": "pipeline", "#assumptions": "settings", "#buybox": "settings" };
-    let defaultView = "analyze";
+    const VIEWS = { home: "Home", analyze: "Analyze a deal", pipeline: "Pipeline", assumptions: "Model Assumptions" };
+    // Older links still land on the right view: #/settings was renamed #/assumptions,
+    // and #add, #pipeline, ... are from before the views existed
+    const RENAMED_VIEWS = { settings: "assumptions" };
+    const OLD_LINKS = { "#add": "analyze", "#pipeline": "pipeline", "#assumptions": "assumptions", "#buybox": "assumptions" };
+    const defaultView = "home";
 
     function viewFromAddress() {
       const m = /^#\/([a-z]+)/.exec(location.hash);
       if (m && VIEWS[m[1]]) return m[1];
       return OLD_LINKS[location.hash] || null;
+    }
+    function isRenamedLink() {
+      const m = /^#\/([a-z]+)/.exec(location.hash);
+      return m ? RENAMED_VIEWS[m[1]] || null : null;
     }
     function goTo(view) {
       if (viewFromAddress() === view) showView(view);
@@ -1730,25 +1798,28 @@
         a.classList.toggle("active", on);
         if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
       });
+      $("site-footnote").hidden = view === "home"; // Home has its own one-line disclaimer
       document.title = VIEWS[view] + " · SearchDesk";
       window.scrollTo(0, 0);
     }
     function onRoute(e) {
       let view = viewFromAddress();
-      if (!view || !location.hash.startsWith("#/")) {
-        view = view || defaultView;
+      const section = location.hash === "#buybox" || location.hash.endsWith("#buybox") ? "buybox" : null;
+      if (!view || !location.hash.startsWith("#/") || section) {
+        view = view || isRenamedLink() || defaultView;
         history.replaceState(null, "", "#/" + view); // tidy the address without adding a history step
       }
       showView(view);
+      if (section) $(section).scrollIntoView();
       // PostHog records the first page load itself; count each later view switch as a pageview too
       if (e) track("$pageview");
     }
 
     // ----- Wiring -----
     function init() {
-      // First visit (no saved My assumptions yet): open on My settings so they get checked once
+      // First visit (no saved assumptions yet): Home points them to Model Assumptions; show a welcome note there
       const firstRun = load(MODEL_ASSUME_KEY, null) == null;
-      if (firstRun) { defaultView = "settings"; $("settings-welcome").hidden = false; }
+      if (firstRun) $("settings-welcome").hidden = false;
 
       buyBox = Object.assign({}, DEFAULT_BUYBOX, load(BB_KEY, {}));
       const stored = load(DEAL_KEY, null);
@@ -1786,13 +1857,13 @@
       form.addEventListener("input", unmark);
       form.addEventListener("change", unmark);
 
-      // AI teaser reading (only works when served by npm start, not when opened as a file)
+      // AI deal reading (only works when served by npm start, not when opened as a file)
       $("t-pdf").addEventListener("change", onPdfChosen);
       $("t-file-clear").addEventListener("click", clearPdf);
       $("t-read").addEventListener("click", readTeaser);
       if (location.protocol === "file:") {
         $("t-read").disabled = true;
-        setTeaserStatus("AI teaser reading needs the local server. In the SearchDesk folder run <strong>npm start</strong>, then open <strong>http://localhost:3000</strong>. Everything else on this page works as is.", "error");
+        setTeaserStatus("AI deal reading needs the local server. In the SearchDesk folder run <strong>npm start</strong>, then open <strong>http://localhost:3000</strong>. Everything else on this page works as is.", "error");
       }
       document.querySelectorAll('input[name="channel"]').forEach(r => r.addEventListener("change", () => {
         $("f-role").value = r.value === "Direct outreach" ? "Owner" : "Broker";
