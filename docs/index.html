@@ -199,6 +199,12 @@
     table.score tfoot td { font-weight: 700; color: var(--navy); }
     .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
     .pair figure { margin-top: 8px; }
+    /* Evidence thumbnails: two columns (one on phones), each linking to the full screenshot */
+    .shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin-top: 12px; }
+    .shots figure { margin: 0; }
+    .shots figure img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top left; }
+    .shots figcaption { font-size: 12px; }
+    @media (max-width: 560px) { .shots { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -234,7 +240,7 @@
     <section id="live-demo">
       <h2>Product Showcase (Prototype / Live App / 2-Min Video)</h2>
       <p>
-        <strong>Current Status:</strong> Build 4: output quality tested with a 10-teaser eval (40/40), plus review flags, adjustable scenarios, and UX fixes from outside feedback.<br />
+        <strong>Current Status:</strong> Final version (Build 5): live on Render, with a home page, AI reading of deal financials, the SearchDesk Excel model, review flags, adjustable scenarios, and a Model Assumptions page tested by an unassisted user. Output quality: 40/40 on the 10-teaser eval.<br />
         <strong>Live app:</strong> <a href="https://searchdesk.onrender.com/">searchdesk.onrender.com</a> (Render free tier: after 15 idle minutes it sleeps, so the first load can take ~30–60 seconds). Screenshots below use fictional deals.
       </p>
       <figure>
@@ -346,7 +352,7 @@
     <!-- LIVING PRD (Updated every week!) -->
     <section id="prd">
       <h2>Living PRD (Product Requirements Document)</h2>
-      <p class="meta">Updated every week as we test with real users and learn what works.</p>
+      <p class="meta">Final version (PRD v5, Build 5). Updated every week from Build 1 to Build 5 as I tested with users and learned what works.</p>
 
       <h3>1. Target User & The Job to Be Done</h3>
       <p><strong>Who is this for?</strong> First-time ETA searchers screening broker teasers, starting with me (Jordan), a first-time searcher at NYU Stern. Evidence: a lender (Northwest Bank) told me they typically want a DSCR around 1.40x, above the SBA minimum, so knowing the maximum price a deal can support matters before making an offer; my professor's feedback was that the financial model and PDF teaser reading are the product's strongest parts.</p>
@@ -354,7 +360,12 @@
       <p><strong>The "After" workflow with this product:</strong> Paste a teaser or upload the PDF. SearchDesk extracts the deal facts and lists anything to <strong>check before running the model</strong>: a vague "cash flow" label, Adjusted EBITDA add-backs, a missing price, real estate sold separately. It then runs the facts through the SearchDesk acquisition model with the searcher's own financing assumptions and scenarios, and shows 4 scenarios, the maximum price at their target DSCR, and equity returns, each explained in plain English. Then they download the filled Excel model to keep adjusting.</p>
 
       <h3>2. Scope & Explicit Non-Goals</h3>
-      <p><strong>Product focus (PRD v4):</strong> Still one job done well: paste a broker teaser or PDF → AI extracts the deal facts and flags what to check → the SearchDesk Excel acquisition model (v1.1) calculates sources &amp; uses, debt schedule, 4 scenarios, max price at target DSCR, and equity returns → download the filled Excel model to keep adjusting. (Professor's advice: avoid scope creep.)</p>
+      <p><strong>Product focus (PRD v5):</strong> Still one job done well: paste a broker teaser or PDF → AI extracts the deal facts and flags what to check → the SearchDesk Excel acquisition model (v1.1) calculates sources &amp; uses, debt schedule, 4 scenarios, max price at target DSCR, and equity returns → download the filled Excel model to keep adjusting. (Professor's advice: avoid scope creep.)</p>
+      <p><strong>What Build 5 changed:</strong></p>
+      <ul>
+        <li><strong>A home page comes first.</strong> It has a short description and numbered steps, so a new user knows what SearchDesk is and where to start.</li>
+        <li><strong>Model Assumptions is easier to fill in.</strong> A note says every field starts with a default. Six fields are tagged "Recommended to review": the financing mix, your salary, target DSCR, and target IRR. A field's default shows only once it has been changed, with a "Reset to default" link.</li>
+      </ul>
       <p><strong>What Build 4 testing changed:</strong></p>
       <ul>
         <li><strong>Flags are now core to the workflow.</strong> The "Check before running the model" box sits above the extracted facts, with a ⚑ by each affected field. Flags state only facts from the teaser and never speculate.</li>
@@ -362,27 +373,25 @@
         <li><strong>The app is written for any searcher,</strong> not just me. App text never refers to the builder or "your approved template." Every metric has a plain-English help bubble.</li>
       </ul>
       <ul>
-        <li><strong>In Scope (Core Workflow):</strong> Set your assumptions and scenarios once (financing, costs, target DSCR and return) → paste a teaser or upload a PDF → review the AI-extracted facts and the "Check before running the model" flags → run the model → see scenarios, max price, and returns → download the Excel model.</li>
+        <li><strong>In Scope (Core Workflow):</strong> Start on the home page → set your assumptions and scenarios once (financing, costs, target DSCR and return) → paste a teaser or upload a PDF → review the AI-extracted facts and the "Check before running the model" flags → run the model → see scenarios, max price, and returns → download the Excel model.</li>
         <li><strong>Out of Scope #1:</strong> Not a CRM or deal tracker. The simple pipeline stays but won't be expanded.</li>
         <li><strong>Out of Scope #2:</strong> No AI reading of full CIMs yet. Teaser-stage screening first; users update the Excel model with CIM actuals.</li>
         <li><strong>Out of Scope #3:</strong> Not a valuation or a substitute for diligence. It's a quick screen with rough estimates, not investment or lending advice.</li>
       </ul>
 
       <h3>3. How It Works Under the Hood & Riskiest Assumption (Week 2+)</h3>
-      <p><strong>Riskiest Assumption (PRD v4):</strong> The biggest risk is still <strong>extraction accuracy on real-world teasers</strong>. If the facts are wrong, every number in the model is wrong. It's now measured by a 10-teaser eval (normal, messy, and adversarial teasers) with a 4-rule rubric. The latest version scores 40/40 on fictional teasers (<a href="#build4-eval">results</a>). Next step: run the same rubric on real broker teasers, which are messier than test data.</p>
+      <p><strong>Riskiest Assumption (PRD v5):</strong> The biggest risk is still <strong>extraction accuracy on real-world teasers</strong>. If the facts are wrong, every number in the model is wrong. It's now measured by a 10-teaser eval (normal, messy, and adversarial teasers) with a 4-rule rubric. The latest version scores 40/40 on fictional teasers (<a href="#build4-eval">results</a>). Next step: run the same rubric on real broker teasers, which are messier than test data. Build 5's unassisted user test showed the workflow can be run end to end by someone new, so the open question is now accuracy and usefulness on real deals, tested by real searchers.</p>
       <p><strong>Earlier riskiest assumption (Builds 1–3):</strong> Searchers won't see enough reason to switch from the Excel + HubSpot setup they already use.</p>
-      <p><strong>How Build 2 tests it:</strong> Build 2 adds the first feature Excel and HubSpot can't do — AI teaser reading that turns a pasted teaser or PDF into a screened deal in seconds. PostHog now tracks whether people actually use it (<code>teaser_read</code> vs. manual deal entry), and I'll ask pod testers on Nov 17 whether it would make them switch and what's missing. Secondary risk: AI extraction accuracy on real teasers — tested so far on fictional samples, with every AI-filled field tagged for user review.</p>
-      <p><strong>Next to reduce the risk:</strong> Industry benchmarks (Build 3) and searcher-specific relationship tracking (brokers, owners, lenders), plus a possible import from Excel/HubSpot to lower switching cost.</p>
       <p><strong>How the app works:</strong> Browser → Node server on Render (API key in Render environment variables) → Claude API (Haiku) for teaser extraction and review flags only → server fills the approved template's (v1.1) input cells, including the user's scenarios, and calculates it with a spreadsheet engine (HyperFormula) → headline numbers + downloadable Excel. The AI never does financial math.</p>
       <p><strong>Hosting:</strong> Render free web service (sleeps after 15 idle minutes; first load can take ~30–60 seconds).</p>
       <p><strong>Database:</strong> None. Deals and assumptions stay in each visitor's browser; nothing is stored on the server.</p>
-      <p><strong>Security:</strong> Separate live API key with a $5/month cap; per-visitor rate limits (10 teaser reads, 60 model runs per 15 minutes); upload size caps; blocks calls from other websites; security headers. Full audit in <a href="https://github.com/building-with-ai-f26/jns485-SearchDesk/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+      <p><strong>Security:</strong> Separate live API key with a $5/month cap; per-visitor rate limits (10 teaser reads, 60 model runs per 15 minutes); upload size caps; blocks calls from other websites; security headers. Full audit in <a href="https://github.com/building-with-ai-f26/jns485-SearchDesk/blob/main/SECURITY.md">SECURITY.md</a>. Checked in Build 5: no API key in Git history or the live site's browser code, <code>.env</code> never committed, and a dashboard rollback tested on Render.</p>
 
       <h3>4. Unit Economics & Analytics Snapshot (Updated Weekly)</h3>
       <div class="grid-2">
         <div class="stat-box">
           <div class="stat-label">Cumulative Build Spend</div>
-          <div class="stat-value">$20 Claude Pro + $5 API credit (under $0.10 used)</div>
+          <div class="stat-value">$20/month Claude Pro + about $0.05 of a $5 API credit used across the whole project</div>
           <p class="meta">Claude Code token usage through Nov 15: ~947K tokens written across 190 calls (plus ~32M cheaper cached re-reads), about $16.34 at Opus 5.5 API rates. Not billed separately; covered by the Pro plan.</p>
         </div>
         <div class="stat-box">
@@ -392,13 +401,20 @@
         </div>
         <div class="stat-box">
           <div class="stat-label">User Evidence (Analytics from Build 2)</div>
-          <div class="stat-value">PostHog installed in Build 2; first data coming in.</div>
+          <div class="stat-value">PostHog tracks pageviews, session replay, and app events (deal info read, model run, deal saved). Build 5: an unassisted user ran a full deal; findings led to the home page and Model Assumptions changes.</div>
         </div>
         <div class="stat-box">
           <div class="stat-label">Sponsor Call (Week 6)</div>
           <div class="stat-value">Coming in Week 6</div>
         </div>
       </div>
+
+      <h3>5. What's Next</h3>
+      <ul>
+        <li><strong>Test with ETA searchers:</strong> have first-time searchers run real broker teasers on their own, and track with PostHog whether they finish a full run and download the model.</li>
+        <li><strong>Run the eval on real teasers:</strong> use the 4-rule rubric on real broker teasers, which are messier than the fictional test set.</li>
+        <li><strong>Read full CIMs and owner financials:</strong> extend AI reading beyond teasers so the model starts from actual P&amp;Ls and add-backs instead of teaser summaries. This would move "No AI reading of full CIMs" from out of scope to the next build.</li>
+      </ul>
     </section>
 
     <!-- WEEKLY BUILD LOG (Updated at least twice a week via Git commits) -->
@@ -489,10 +505,77 @@
       <div class="log-entry">
         <h3>Build 5 · Ship.installer: Launch Ops, Rollback Check & 2-Min Video (Due Dec 7)</h3>
         <ul>
-          <li><strong>Launch Ops & Safety:</strong> Coming in Week 5.</li>
-          <li><strong>2-Minute Video & Final Polish:</strong> Coming in Week 5.</li>
-          <li><strong>Cost & time this week:</strong> Not yet logged (Build 5).</li>
+          <li><strong>What shipped:</strong>
+            <ul>
+              <li>Added a home page with a short description of SearchDesk and numbered steps, so new users know what it is and where to go first.</li>
+              <li>Unassisted user test: a friend ran a full deal on her own with PostHog tracking. The home page helped her know where to start, but she couldn't tell which Model Assumptions fields were required. I added a note that every field has a default and tagged the fields worth reviewing. That made the page feel busy, so I changed it to show a field's default only when the value differs, with a "Reset to default" link.</li>
+              <li>Recorded the <a href="#live-demo">2-minute walkthrough video</a> and added it to this page.</li>
+              <li>Built the Demo Day pitch slides and 60-second script.</li>
+            </ul>
+          </li>
+          <li><strong>Deploy checks:</strong>
+            <ul>
+              <li>Found Render runtime and build logs.</li>
+              <li>Rollback test: rolled back the busy Assumptions release in Render in 30 seconds, turned auto-deploy back on (Render disables it after a dashboard rollback), and shipped the fix through auto-deploy.</li>
+              <li>No API keys in Git history (only placeholders like "sk-ant-..."), <code>.env</code> never committed, and no key found in the live site's browser code.</li>
+              <li>Spending: $5 monthly limit set in the Anthropic console, auto-reload off.</li>
+            </ul>
+          </li>
+          <li><strong>What I learned:</strong> Sometimes less is more. Users need clear direction, but too much extra text on screen makes an app feel crowded, clunky and even more confusing. A clean home page is very helpful for showing users what the app is and where to go first.</li>
+          <li><strong>What broke / changed in PRD:</strong> The Model Assumptions page got too busy after adding helper text to every field; fixed by showing defaults only when changed. Re-recording the video many times to get it smooth and under 2 minutes. PRD v5 is the final version: see <a href="#prd">Living PRD</a>.</li>
+          <li><strong>Cost & time this week:</strong> $20/month Claude Pro; about $0.01 in API usage this week, about $0.05 total across the whole project (from a $5 credit); Render free · about 4 hours</li>
         </ul>
+        <p class="meta">Evidence (click any screenshot to see it full size):</p>
+        <div class="shots">
+          <figure>
+            <a href="images/build5-assumptions-busy-before.png"><img src="images/build5-assumptions-busy-before.png" loading="lazy" alt="Model Assumptions page before the fix: every field shows a 'Default: ...' line under its box, even when the value matches the default" /></a>
+            <figcaption>Before: every field showed a "Default: …" line, so the page felt busy.</figcaption>
+          </figure>
+          <figure>
+            <a href="images/build5-claude-code-tests-pass.png"><img src="images/build5-claude-code-tests-pass.png" loading="lazy" alt="Claude Code terminal reporting that all 14 tests pass and listing screenshots of the fixed Model Assumptions page before committing" /></a>
+            <figcaption>The fix in Claude Code: all 14 tests pass, with screenshots checked before committing.</figcaption>
+          </figure>
+          <figure>
+            <a href="images/build5-render-rollback-button.png"><img src="images/build5-render-rollback-button.png" loading="lazy" alt="Render Events page for the SearchDesk web service, with a Rollback button next to an earlier live deploy" /></a>
+            <figcaption>Render Events: the Rollback button next to an earlier deploy.</figcaption>
+          </figure>
+          <figure>
+            <a href="images/build5-render-rollback-done.png"><img src="images/build5-render-rollback-done.png" loading="lazy" alt="Render deploy page: Deploy succeeded, Live, duration 15.8 seconds, trigger 'Rolled back by you via Dashboard', source commit 30c15ea" /></a>
+            <figcaption>Rollback done from the dashboard: live again in 15.8 seconds.</figcaption>
+          </figure>
+          <figure>
+            <a href="images/build5-render-autodeploy-off.png"><img src="images/build5-render-autodeploy-off.png" loading="lazy" alt="Render notice: Auto-Deploy has been disabled to prevent accidental deploys because the service was rolled back to a previous deploy" /></a>
+            <figcaption>After a dashboard rollback, Render turns Auto-Deploy off.</figcaption>
+          </figure>
+          <figure>
+            <a href="images/build5-render-autodeploy-back-on.png"><img src="images/build5-render-autodeploy-back-on.png" loading="lazy" alt="Render Events page: the fix commit 5011ad9 is live, started as 'New commit via Auto-Deploy'" /></a>
+            <figcaption>Auto-Deploy back on: the fix (5011ad9) shipped as a new commit via Auto-Deploy.</figcaption>
+          </figure>
+          <figure>
+            <a href="images/build5-render-runtime-logs.png"><img src="images/build5-render-runtime-logs.png" loading="lazy" alt="Render application logs: SearchDesk is running on Render, AI teaser reading is on, and model template v1.1 loaded" /></a>
+            <figcaption>Runtime logs: server started, AI teaser reading on, model template v1.1 loaded.</figcaption>
+          </figure>
+          <figure>
+            <a href="images/build5-render-deploy-log.png"><img src="images/build5-render-deploy-log.png" loading="lazy" alt="Render deploy log for commit 5011ad9: triggered by Auto-Deploy, deploy succeeded in 46.4 seconds, service is live" /></a>
+            <figcaption>Deploy log for the fix: Auto-Deploy, succeeded in 46.4 seconds.</figcaption>
+          </figure>
+          <figure>
+            <a href="images/build5-git-key-search.png"><img src="images/build5-git-key-search.png" loading="lazy" alt="PowerShell: git log -p --all searched for 'sk-ant', matching only placeholder text in setup instructions" /></a>
+            <figcaption>Searching all of Git history for "sk-ant": only placeholder text.</figcaption>
+          </figure>
+          <figure>
+            <a href="images/build5-browser-key-search.png"><img src="images/build5-browser-key-search.png" loading="lazy" alt="Live SearchDesk site with Chrome DevTools search for 'sk-ant' showing No matches found" /></a>
+            <figcaption>Live site, DevTools search for "sk-ant": no matches in the browser code.</figcaption>
+          </figure>
+          <figure>
+            <a href="images/build5-anthropic-billing.png"><img src="images/build5-anthropic-billing.png" loading="lazy" alt="Anthropic Console Billing: credit balance $4.95, auto-reload is off" /></a>
+            <figcaption>Anthropic billing: $4.95 left of the $5 credit, auto-reload off.</figcaption>
+          </figure>
+          <figure>
+            <a href="images/build5-anthropic-spend-limit.png"><img src="images/build5-anthropic-spend-limit.png" loading="lazy" alt="Anthropic Console Spend limits: monthly spend limit $5, $0.01 spent this month" /></a>
+            <figcaption>Spend limit: $5 a month; $0.01 spent so far this month.</figcaption>
+          </figure>
+        </div>
       </div>
     </section>
   </div>
