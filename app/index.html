@@ -289,6 +289,12 @@
     .auto-field.bad input[readonly] { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad); font-weight: 600; }
     .sources-total { font-size: 13px; color: var(--muted); margin: -4px 0 12px; }
     .sources-total.bad { color: var(--bad); font-weight: 600; }
+    /* Every assumption has a template default; show it under the box, and tag the few worth personalizing */
+    .assume-note { margin-top: 14px; background: var(--navy-soft); border-left: 4px solid var(--navy); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+    .default-hint { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .default-hint:empty { display: none; }
+    .tag-review { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--gold-soft);
+      color: var(--gold-text); font-size: 11px; font-weight: 600; white-space: nowrap; vertical-align: middle; }
     .assume-status { font-size: 13px; margin: 0 0 12px; }
     .assume-status:empty { display: none; }
     .assume-status.error { color: var(--bad); }
@@ -679,6 +685,7 @@
         <div class="page-head">
           <h1>Model Assumptions</h1>
           <p class="lede">Your defaults, applied to every deal you analyze. Fine-tune a specific deal in the downloaded Excel model.</p>
+          <p class="assume-note">Every field starts with a standard default. Change only what you know about your own financing and goals.</p>
           <div class="callout" id="settings-welcome" hidden>
             <strong>Welcome to SearchDesk.</strong> Check your assumptions below (they start from the SearchDesk model's defaults), then
             <a href="#/analyze">analyze your first deal</a>.
@@ -699,7 +706,7 @@
             </div>
           </div>
           <div class="row2">
-            <div class="field"><label for="as-seniorPct">Senior loan (% of total uses)</label><div class="unit"><input type="number" id="as-seniorPct" data-kind="pct" step="1" min="0" max="100" /><span>%</span></div></div>
+            <div class="field"><label for="as-seniorPct">Senior loan (% of total uses) <span class="tag-review">Recommended to review</span></label><div class="unit"><input type="number" id="as-seniorPct" data-kind="pct" step="1" min="0" max="100" /><span>%</span></div></div>
             <div class="field"><label for="as-seniorRate">Senior loan rate (annual)</label><div class="unit"><input type="number" id="as-seniorRate" data-kind="pct" step="0.25" min="0" max="30" /><span>%</span></div></div>
           </div>
           <div class="row2">
@@ -707,14 +714,14 @@
             <div></div>
           </div>
           <div class="row2">
-            <div class="field"><label for="as-sellerPct">Seller note (% of total uses)</label><div class="unit"><input type="number" id="as-sellerPct" data-kind="pct" step="1" min="0" max="100" /><span>%</span></div></div>
+            <div class="field"><label for="as-sellerPct">Seller note (% of total uses) <span class="tag-review">Recommended to review</span></label><div class="unit"><input type="number" id="as-sellerPct" data-kind="pct" step="1" min="0" max="100" /><span>%</span></div></div>
             <div class="field"><label for="as-sellerRate">Seller note rate (annual)</label><div class="unit"><input type="number" id="as-sellerRate" data-kind="pct" step="0.25" min="0" max="30" /><span>%</span></div></div>
           </div>
           <div class="row2">
             <div class="field"><label for="as-sellerStandby">Seller note standby (years, no payments)</label><div class="unit"><input type="number" id="as-sellerStandby" data-kind="years" step="1" min="0" max="10" /><span>yrs</span></div></div>
             <div class="field"><label for="as-sellerAmort">Seller note amortization (years after standby)</label><div class="unit"><input type="number" id="as-sellerAmort" data-kind="years" step="1" min="1" max="30" /><span>yrs</span></div></div>
           </div>
-          <div class="field"><label for="as-investorPct">Outside investor equity (% of total uses) <span class="hint">(other people's money, not yours; add more outside investors in Excel)</span></label><div class="unit"><input type="number" id="as-investorPct" data-kind="pct" step="1" min="0" max="100" /><span>%</span></div></div>
+          <div class="field"><label for="as-investorPct">Outside investor equity (% of total uses) <span class="hint">(other people's money, not yours; add more outside investors in Excel)</span> <span class="tag-review">Recommended to review</span></label><div class="unit"><input type="number" id="as-investorPct" data-kind="pct" step="1" min="0" max="100" /><span>%</span></div></div>
           <div class="field auto-field" id="as-equity-field"><label for="as-equity">Your equity (% of total uses) <span class="hint">(auto: 100% minus senior loan, seller note, and outside investors)</span></label><div class="unit"><input type="text" id="as-equity" readonly tabindex="-1" aria-readonly="true" /><span>%</span></div></div>
           <div class="sources-total" id="as-total" role="status"></div>
         </section>
@@ -745,8 +752,8 @@
             <div></div>
           </div>
           <div class="row2">
-            <div class="field"><label for="as-targetDscr">Target DSCR (minimum you or your lender accept)</label><div class="unit"><input type="number" id="as-targetDscr" data-kind="number" step="0.05" min="0.5" max="5" /><span>x</span></div></div>
-            <div class="field"><label for="as-targetIrr">Target equity return (IRR)</label><div class="unit"><input type="number" id="as-targetIrr" data-kind="pct" step="1" min="0" max="200" /><span>%</span></div></div>
+            <div class="field"><label for="as-targetDscr">Target DSCR (minimum you or your lender accept) <span class="tag-review">Recommended to review</span></label><div class="unit"><input type="number" id="as-targetDscr" data-kind="number" step="0.05" min="0.5" max="5" /><span>x</span></div></div>
+            <div class="field"><label for="as-targetIrr">Target equity return (IRR) <span class="tag-review">Recommended to review</span></label><div class="unit"><input type="number" id="as-targetIrr" data-kind="pct" step="1" min="0" max="200" /><span>%</span></div></div>
           </div>
         </section>
 
@@ -1103,6 +1110,55 @@
     const asInput = key => $("as-" + key);
     const roundPct = x => Math.round(x * 1e6) / 1e4; // 0.105 -> 10.5 (avoids 10.500000000000002)
 
+    // The template's own defaults (GET /api/model/defaults), kept so each box can show "Default: ..." under it.
+    // Wording only: these values are read from the template, never typed into this file.
+    let templateDefaults = null;
+    const pctOf = what => v => `${roundPct(v)}% ${what}`;
+    const perYearPct = v => `${roundPct(v)}% a year`;
+    const perYearPts = v => `${roundPct(v)} ${roundPct(v) === 1 ? "point" : "points"} a year`;
+    const DEFAULT_HINTS = {
+      seniorIsSba: v => v === "Yes" ? "Yes (SBA 7(a))" : "No (conventional loan)",
+      seniorPct: pctOf("of total uses"), sellerPct: pctOf("of total uses"), investorPct: pctOf("of total uses"),
+      seniorRate: v => `${roundPct(v)}% a year`, sellerRate: v => `${roundPct(v)}% a year`,
+      seniorTerm: v => `${v} years`, sellerStandby: v => `${v} years`, sellerAmort: v => `${v} years`,
+      closingCostPct: pctOf("of purchase price"), sbaFeePct: pctOf("of the senior loan"),
+      cushionMonths: v => `${v} ${v === 1 ? "month" : "months"} of operating expenses`,
+      buyerSalary: v => `${money(v)} a year`, capexPct: pctOf("of revenue"), taxRate: v => `${roundPct(v)}%`,
+      targetDscr: v => `${v}x`, targetIrr: v => `${roundPct(v)}%`,
+      flatGrowth: perYearPct, baseGrowth: perYearPct, upsideGrowth: perYearPct, costGrowth: perYearPct,
+      flatMargin: perYearPts, baseMargin: perYearPts, upsideMargin: perYearPts, costMargin: perYearPts
+    };
+
+    function renderDefaultHints() {
+      if (!templateDefaults) return;
+      Object.keys(DEFAULT_HINTS).forEach(key => {
+        const v = templateDefaults.assumptions[key];
+        const input = key === "seniorIsSba" ? document.querySelector('input[name="as-seniorIsSba"]') : asInput(key);
+        const field = input && input.closest(".field");
+        if (!field || v == null) return;
+        let hint = document.getElementById("as-def-" + key);
+        if (!hint) {
+          hint = document.createElement("span");
+          hint.className = "default-hint";
+          hint.id = "as-def-" + key;
+          field.appendChild(hint);
+          if (key !== "seniorIsSba") input.setAttribute("aria-describedby", hint.id);
+        }
+        hint.textContent = "Default: " + DEFAULT_HINTS[key](v);
+      });
+    }
+
+    async function fetchTemplateDefaults() {
+      if (templateDefaults) return templateDefaults;
+      const res = await fetch("/api/model/defaults");
+      const data = await res.json();
+      if (!res.ok || !data.assumptions) throw new Error("bad response");
+      templateDefaults = data;
+      (data.scenarioNames || []).forEach((name, i) => { if (name && $("scen-name-" + i)) $("scen-name-" + i).textContent = name; });
+      renderDefaultHints();
+      return data;
+    }
+
     function renderAssumptionsEditor() {
       if (!assumptions) return;
       document.querySelectorAll('input[name="as-seniorIsSba"]').forEach(r => { r.checked = r.value === assumptions.seniorIsSba; });
@@ -1165,16 +1221,14 @@
       const saved = forceDefaults ? null : load(MODEL_ASSUME_KEY, null);
       if (saved && ASSUMPTION_KEYS.every(k => saved[k] != null)) {
         assumptions = saved;
+        fetchTemplateDefaults().catch(() => {}); // only for the "Default: ..." hints; saved values still work without them
       } else {
         try {
-          const res = await fetch("/api/model/defaults");
-          const data = await res.json();
-          if (!res.ok || !data.assumptions) throw new Error("bad response");
+          const data = await fetchTemplateDefaults();
           const kept = {};
           if (saved) ASSUMPTION_KEYS.forEach(k => { if (saved[k] != null) kept[k] = saved[k]; });
           assumptions = Object.assign({}, data.assumptions, kept);
           store(MODEL_ASSUME_KEY, assumptions);
-          (data.scenarioNames || []).forEach((name, i) => { if (name && $("scen-name-" + i)) $("scen-name-" + i).textContent = name; });
           $("as-status").textContent = "";
         } catch (e) {
           $("as-status").textContent = location.protocol === "file:"
