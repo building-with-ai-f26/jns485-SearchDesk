@@ -268,6 +268,13 @@
     .settings-stack .field { margin-bottom: 18px; }
     .settings-stack .field label { font-weight: 500; }
     .settings-stack .row2 { gap: 0 24px; align-items: end; }
+    /* Both boxes in a row share three lines (label, box, default hint), so the boxes stay level when only one
+       shows a "Default: ..." hint or a label wraps. Browsers without subgrid keep the bottom-aligned layout. */
+    @supports (grid-template-rows: subgrid) {
+      .settings-stack .row2 { align-items: stretch; }
+      .settings-stack .row2 > .field { display: grid; grid-template-rows: subgrid; grid-row: span 3; align-content: start; }
+      .settings-stack .row2 > .field > label { align-self: end; }
+    }
     .settings-reset { margin: -4px 0 28px; text-align: center; }
     .scen-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px 24px; align-items: center; }
     .scen-grid .scen-col { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -292,7 +299,8 @@
     /* Every assumption has a template default; show it under the box, and tag the few worth personalizing */
     .assume-note { margin-top: 14px; background: var(--navy-soft); border-left: 4px solid var(--navy); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
     .default-hint { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
-    .default-hint:empty { display: none; }
+    .default-hint[hidden] { display: none; }
+    .default-hint .default-reset { font-size: 12px; margin-left: 6px; }
     .tag-review { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--gold-soft);
       color: var(--gold-text); font-size: 11px; font-weight: 600; white-space: nowrap; vertical-align: middle; }
     .assume-status { font-size: 13px; margin: 0 0 12px; }
@@ -1129,8 +1137,12 @@
       flatMargin: perYearPts, baseMargin: perYearPts, upsideMargin: perYearPts, costMargin: perYearPts
     };
 
+    // Same value? Compared at the precision the boxes show (roundPct), so 10.5% typed in matches a 0.105 default.
+    const sameAsDefault = (a, b) => typeof a === "number" && typeof b === "number" ? roundPct(a) === roundPct(b) : a === b;
+
+    // A "Default: ... · Reset to default" line appears under a box only when its value differs from the default.
     function renderDefaultHints() {
-      if (!templateDefaults) return;
+      if (!templateDefaults || !assumptions) return;
       Object.keys(DEFAULT_HINTS).forEach(key => {
         const v = templateDefaults.assumptions[key];
         const input = key === "seniorIsSba" ? document.querySelector('input[name="as-seniorIsSba"]') : asInput(key);
@@ -1141,11 +1153,24 @@
           hint = document.createElement("span");
           hint.className = "default-hint";
           hint.id = "as-def-" + key;
+          hint.innerHTML = '<span class="default-text"></span> <button type="button" class="btn-link default-reset">Reset to default</button>';
+          hint.querySelector("button").addEventListener("click", () => resetToDefault(key));
           field.appendChild(hint);
           if (key !== "seniorIsSba") input.setAttribute("aria-describedby", hint.id);
         }
-        hint.textContent = "Default: " + DEFAULT_HINTS[key](v);
+        hint.querySelector(".default-text").textContent = "Default: " + DEFAULT_HINTS[key](v);
+        hint.hidden = sameAsDefault(assumptions[key], v);
       });
+    }
+
+    // Puts one box back to the template's default (the same value "Reset ... to SearchDesk defaults" would use).
+    function resetToDefault(key) {
+      assumptions = Object.assign({}, assumptions, { [key]: templateDefaults.assumptions[key] });
+      store(MODEL_ASSUME_KEY, assumptions);
+      renderAssumptionsEditor();
+      updateModelPanel();
+      const input = key === "seniorIsSba" ? document.querySelector('input[name="as-seniorIsSba"]:checked') : asInput(key);
+      if (input) input.focus(); // the link just disappeared, so keep keyboard focus on the box it reset
     }
 
     async function fetchTemplateDefaults() {
@@ -1169,6 +1194,7 @@
         el.value = v == null ? "" : el.dataset.kind === "pct" ? roundPct(v) : v;
       });
       renderAssumptionsSummary();
+      renderDefaultHints();
     }
 
     // Reads the form into `assumptions`. A box left empty or invalid keeps its previous value.
@@ -1212,6 +1238,7 @@
       readAssumptions();
       store(MODEL_ASSUME_KEY, assumptions);
       renderAssumptionsSummary();
+      renderDefaultHints();
       updateModelPanel();
     }
 
