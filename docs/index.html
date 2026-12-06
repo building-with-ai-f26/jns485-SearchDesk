@@ -178,6 +178,14 @@
     figure img.phone-shot {
       max-width: 320px;
     }
+    figure video {
+      display: block;
+      width: 100%;
+      height: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #000;
+    }
     figcaption {
       font-size: 13px;
       color: var(--muted);
@@ -229,6 +237,12 @@
         <strong>Current Status:</strong> Build 4: output quality tested with a 10-teaser eval (40/40), plus review flags, adjustable scenarios, and UX fixes from outside feedback.<br />
         <strong>Live app:</strong> <a href="https://searchdesk.onrender.com/">searchdesk.onrender.com</a> (Render free tier: after 15 idle minutes it sleeps, so the first load can take ~30–60 seconds). Screenshots below use fictional deals.
       </p>
+      <figure>
+        <video src="videos/searchdesk-walkthrough.mp4" controls playsinline preload="metadata" width="100%" aria-label="2-minute SearchDesk walkthrough video">
+          Your browser can't play this video. <a href="videos/searchdesk-walkthrough.mp4" download>Download the walkthrough (MP4)</a>.
+        </video>
+        <figcaption>2-minute walkthrough: the problem, a full run of the live app, and analytics and test evidence.<br /><a href="videos/searchdesk-walkthrough.mp4" download>Download the video (MP4, 31 MB)</a></figcaption>
+      </figure>
       <figure>
         <a href="images/build4-analyze-results.png"><img src="images/build4-analyze-results.png" alt="SearchDesk step 3, Run model: Base-case summary boxes for asking price ($2,400,000), max price ($1,922,630, above max in red), lowest DSCR (1.17x vs. 1.4x target, red), and 5-year IRR (65.8% vs. 25% target, green), then a four-scenario table with green check and red cross marks" /></a>
         <figcaption>Run model: every number comes from the approved Excel template. Green ✓ and red ✗ show at a glance whether max price, DSCR, and IRR meet your targets (fictional sample deal).</figcaption>
